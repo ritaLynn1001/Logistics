@@ -14,7 +14,8 @@ const UserList = () => {
  
 
   return (
-    <div>
+         
+    <div className="p-4 rounded-xl shadow-sm border border-gray-200  min-h-[80vh]">
       <Header title = "User List" role = "Add New User" createUrl="/createUser" />
 
       {/* Table Container */}

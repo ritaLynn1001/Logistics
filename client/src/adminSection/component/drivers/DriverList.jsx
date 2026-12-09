@@ -13,7 +13,7 @@ const DriverList=() => {
         return `${status === "active" ? "text-green-500 bg-green-100" : "text-yellow-600 bg-yellow-100"} font-semibold px-2 py-1 rounded-md `;
     }
     return (
-        <div>
+        <div className="p-4 rounded-xl shadow-sm border border-gray-200  min-h-[80vh]">
            <Header title = "Manage Drivers" role="Add New Driver" createUrl="/createDriver" />
             <div className="overflow-x-auto border border-gray-200 rounded-lg bg-white">
                 <table className="w-full text-left border-collapse">
