@@ -1,20 +1,13 @@
-
 import prisma from "../src/db/prismaClient.js";
 import bcrypt from "bcryptjs";
 
 async function main() {
-  // 1. Create Yangon City
   const yangon = await prisma.city.upsert({
-    where: {
-      name: "Yangon",
-    },
+    where: { name: "Yangon" },
     update: {},
-    create: {
-      name: "Yangon",
-    },
+    create: { name: "Yangon" },
   });
 
-  // 2. Create Hlaing Township
   await prisma.township.upsert({
     where: {
       name_cityId: {
@@ -29,7 +22,6 @@ async function main() {
     },
   });
 
-  // 3. Create Kamayut Township
   await prisma.township.upsert({
     where: {
       name_cityId: {
@@ -44,7 +36,7 @@ async function main() {
     },
   });
 
-  // 4. Create default Admin if not exists
+  // Create default Admin if not exists
   const email = "admin@gmail.com";
   const password = "Admin@12345";
 
