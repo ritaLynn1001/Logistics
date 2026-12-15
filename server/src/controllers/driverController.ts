@@ -5,6 +5,7 @@ import {
   createDriverSchema,
   updateDriverSchema,
 } from "../schema/driverSchema";
+import { paginationSchema } from "../schema/paginationSchema";
 
 export const createDriver = async (req: Request, res: Response) => {
   const data = createDriverSchema.parse(req.body);
@@ -44,23 +45,43 @@ export const createDriver = async (req: Request, res: Response) => {
   });
 };
 
-export const getDrivers = async (_req: Request, res: Response) => {
-  const drivers = await prisma.driver.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      vehicleNo: true,
-      status: true,
-      townshipId: true,
-      createdAt: true,
-    },
-  });
+export const getDrivers = async (req: Request, res: Response) => {
+  const { page, limit } = paginationSchema.parse(req.query);
 
-  return res.json({
+  const skip = (page - 1) * limit;
+
+  const [drivers, total] = await Promise.all([
+    prisma.driver.findMany({
+      skip,
+      take: limit,
+      orderBy: {
+        createdAt: "desc",
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        vehicleNo: true,
+        profile: true,
+        status: true,
+        townshipId: true,
+        createdAt: true,
+      },
+    }),
+
+    prisma.driver.count(),
+  ]);
+
+  return res.status(200).json({
     success: true,
     data: drivers,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
   });
 };
 

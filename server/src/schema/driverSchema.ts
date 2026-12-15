@@ -6,7 +6,12 @@ export const createDriverSchema = z.object({
   phone: z.string().min(7),
   vehicleNo: z.string().min(2),
   password: z.string().min(6),
-  townshipId: z.number().int().positive(),
+  townshipId: z.coerce.number().int().positive(),
 });
 
 export const updateDriverSchema = createDriverSchema.partial();
+
+export const paginationSchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  limit: z.coerce.number().int().min(1).max(100).default(8),
+});
