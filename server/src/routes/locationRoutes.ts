@@ -2,7 +2,7 @@ import { Router } from "express";
 import {
   getCities,
   getTownshipsByCity,
-} from "../controllers/locationController";
+} from "../controllers/locationController.js";
 
 const router = Router();
 

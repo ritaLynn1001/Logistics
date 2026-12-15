@@ -1,10 +1,10 @@
 import type { Request, Response } from "express";
 import { hashSync } from "bcryptjs";
-import prisma from "../db/prismaClient";
+import prisma from "../db/prismaClient.js";
 import {
   createDriverSchema,
   updateDriverSchema,
-} from "../schema/driverSchema";
+} from "../schema/driverSchema.js";
 
 export const createDriver = async (req: Request, res: Response) => {
   const data = createDriverSchema.parse(req.body);
@@ -100,12 +100,22 @@ export const updateDriver = async (req: Request, res: Response) => {
 
   const driver = await prisma.driver.update({
     where: { id },
-    data: {
-      ...data,
-      ...(data.password && {
-        password: hashSync(data.password, 10),
-      }),
+  data: {
+  ...(data.name !== undefined && { name: data.name }),
+  ...(data.email !== undefined && { email: data.email }),
+  ...(data.phone !== undefined && { phone: data.phone }),
+  ...(data.vehicleNo !== undefined && { vehicleNo: data.vehicleNo }),
+
+  ...(data.password !== undefined && {
+    password: hashSync(data.password, 10),
+  }),
+
+  ...(data.townshipId !== undefined && {
+    township: {
+      connect: { id: data.townshipId },
     },
+  }),
+},
     select: {
       id: true,
       name: true,

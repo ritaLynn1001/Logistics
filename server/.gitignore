@@ -1,0 +1,11 @@
+# Environment variables
+.env
+.env.*
+
+# Allow example environment file
+!.env.example
+
+# Dependencies
+node_modules/
+
+# Generated Prisma Client (if not committed)

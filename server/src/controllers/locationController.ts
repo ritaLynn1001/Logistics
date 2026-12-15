@@ -1,5 +1,5 @@
 import type { Request, Response } from "express";
-import prisma from "../db/prismaClient";
+import prisma from "../db/prismaClient.js";
 
 export const getCities = async (_req: Request, res: Response) => {
   const cities = await prisma.city.findMany({

@@ -1,24 +1,11 @@
-import "dotenv/config";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "../src/generated/prisma/client";
-
-const adapter = new PrismaPg({
-  connectionString: process.env.DATABASE_URL!,
-});
-
-const prisma = new PrismaClient({
-  adapter,
-});
+import prisma from "../src/db/prismaClient.js";
+import bcrypt from "bcryptjs";
 
 async function main() {
   const yangon = await prisma.city.upsert({
-    where: {
-      name: "Yangon",
-    },
+    where: { name: "Yangon" },
     update: {},
-    create: {
-      name: "Yangon",
-    },
+    create: { name: "Yangon" },
   });
 
   await prisma.township.upsert({
@@ -49,11 +36,38 @@ async function main() {
     },
   });
 
+  // Create default Admin if not exists
+  const email = "admin@gmail.com";
+  const password = "Admin@12345";
+
+  const existingAdmin = await prisma.admin.findUnique({
+    where: { email },
+  });
+
+  if (!existingAdmin) {
+    const hashedPassword = await bcrypt.hash(password, 10);
+
+    const admin = await prisma.admin.create({
+      data: {
+        name: "System Admin",
+        email,
+        password: hashedPassword,
+      },
+    });
+
+    console.log("Default Admin created:", admin.email);
+  } else {
+    console.log("Admin already exists!");
+  }
+
   console.log("Seed data added successfully");
 }
 
 main()
-  .catch(console.error)
+  .catch((error) => {
+    console.error(error);
+    process.exit(1);
+  })
   .finally(async () => {
     await prisma.$disconnect();
   });

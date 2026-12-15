@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -14,13 +15,40 @@ model City {
 }
 
 model Township {
-  id     Int    @id @default(autoincrement())
-  name   String
-  cityId Int
+  id      Int      @id @default(autoincrement())
+  name    String
+  cityId  Int
 
-  city City @relation(fields: [cityId], references: [id])
+  city    City     @relation(fields: [cityId], references: [id])
+  users   User[]
   drivers Driver[]
+
   @@unique([name, cityId])
+}
+
+model Admin {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  password     String
+  profileImage String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model User {
+  id                 Int      @id @default(autoincrement())
+  name               String
+  email              String   @unique
+  phone              String
+  password           String
+  mustChangePassword Boolean  @default(true)
+  profileImage       String?
+  townshipId         Int
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  township Township @relation(fields: [townshipId], references: [id])
 }
 
 enum DriverStatus {

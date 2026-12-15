@@ -2,8 +2,8 @@ import { Router } from "express";
 import {
   updateLocation,
   getLatestLocation,
-} from "../controllers/gpsController";
-import { deviceAuthMiddleware } from "../middleware/deviceAuthMiddleware";
+} from "../controllers/gpsController.js";
+import { deviceAuthMiddleware } from "../middleware/deviceAuthMiddleware.js";
 
 const router = Router();
 
