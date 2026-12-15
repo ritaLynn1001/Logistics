@@ -1,25 +1,40 @@
 import type { Request, Response } from "express";
 import { hashSync } from "bcryptjs";
-import prisma from "../db/prismaClient";
 import { randomUUID } from "crypto";
 import path from "path";
 import fs from "fs";
+
+import prisma from "../db/prismaClient";
+
 import {
   createDriverSchema,
   updateDriverSchema,
 } from "../schema/driverSchema";
 
-export const createDriver = async (req: Request, res: Response) => {
- console.log("START API");
-console.log("BODY:", req.body);
-console.log("FILE:", req.file);
+import { paginationSchema } from "../schema/paginationSchema";
+
+
+// ==============================
+// CREATE DRIVER
+// ==============================
+
+export const createDriver = async (
+  req: Request,
+  res: Response
+) => {
   const data = createDriverSchema.parse(req.body);
 
   const township = await prisma.township.findUnique({
-    where: { id: data.townshipId },
+    where: {
+      id: data.townshipId,
+    },
   });
 
   if (!township) {
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path);
+    }
+
     return res.status(400).json({
       success: false,
       message: "Invalid township",
@@ -28,22 +43,27 @@ console.log("FILE:", req.file);
 
   let profilePath: string | null = null;
 
-  // Profile image ပါလာရင်
+  // Profile image upload
   if (req.file) {
-    const extension = path.extname(req.file.originalname);
+    const extension = path.extname(
+      req.file.originalname
+    );
 
-    // unique image name
-    const imageName = `driver-${randomUUID()}${extension}`;
+    const imageName =
+      `driver-${randomUUID()}${extension}`;
 
-    const uploadFolder = "uploads/profiles/drivers";
+    const uploadFolder =
+      "uploads/profiles/drivers";
 
-    const newPath = path.join(uploadFolder, imageName);
+    const newPath = path.join(
+      uploadFolder,
+      imageName
+    );
 
-    // multer temp file ကို unique name နဲ့ rename
     fs.renameSync(req.file.path, newPath);
 
-    // DB ထဲသိမ်းမယ့် string
-    profilePath = `uploads/profiles/drivers/${imageName}`;
+    profilePath =
+      `uploads/profiles/drivers/${imageName}`;
   }
 
   const driver = await prisma.driver.create({
@@ -73,44 +93,89 @@ console.log("FILE:", req.file);
   });
 };
 
-export const getDrivers = async (_req: Request, res: Response) => {
-  const drivers = await prisma.driver.findMany({
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      vehicleNo: true,
-      profile: true,
-      status: true,
-      townshipId: true,
-      createdAt: true,
-    },
-  });
 
-  return res.json({
+// ==============================
+// GET ALL DRIVERS + PAGINATION
+// ==============================
+
+export const getDrivers = async (
+  req: Request,
+  res: Response
+) => {
+  const { page, limit } =
+    paginationSchema.parse(req.query);
+
+  const skip = (page - 1) * limit;
+
+  const [drivers, total] =
+    await Promise.all([
+      prisma.driver.findMany({
+        skip,
+        take: limit,
+
+        orderBy: {
+          createdAt: "desc",
+        },
+
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          phone: true,
+          vehicleNo: true,
+          profile: true,
+          status: true,
+          townshipId: true,
+          createdAt: true,
+        },
+      }),
+
+      prisma.driver.count(),
+    ]);
+
+  return res.status(200).json({
     success: true,
+
     data: drivers,
+
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
   });
 };
 
-export const getDriverById = async (req: Request, res: Response) => {
+
+// ==============================
+// GET DRIVER BY ID
+// ==============================
+
+export const getDriverById = async (
+  req: Request,
+  res: Response
+) => {
   const id = Number(req.params.id);
 
-  const driver = await prisma.driver.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      vehicleNo: true,
-      profile: true,
-      status: true,
-      townshipId: true,
-      createdAt: true,
-    },
-  });
+  const driver =
+    await prisma.driver.findUnique({
+      where: {
+        id,
+      },
+
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        vehicleNo: true,
+        profile: true,
+        status: true,
+        townshipId: true,
+        createdAt: true,
+      },
+    });
 
   if (!driver) {
     return res.status(404).json({
@@ -126,18 +191,31 @@ export const getDriverById = async (req: Request, res: Response) => {
 };
 
 
+// ==============================
+// UPDATE DRIVER
+// ==============================
 
-export const updateDriver = async (req: Request, res: Response) => {
+export const updateDriver = async (
+  req: Request,
+  res: Response
+) => {
   const id = Number(req.params.id);
 
-  const data = updateDriverSchema.parse(req.body);
+  const data =
+    updateDriverSchema.parse(req.body);
 
-  const existingDriver = await prisma.driver.findUnique({
-    where: { id },
-  });
+  const existingDriver =
+    await prisma.driver.findUnique({
+      where: {
+        id,
+      },
+    });
 
   if (!existingDriver) {
-    if (req.file) {
+    if (
+      req.file &&
+      fs.existsSync(req.file.path)
+    ) {
       fs.unlinkSync(req.file.path);
     }
 
@@ -151,24 +229,30 @@ export const updateDriver = async (req: Request, res: Response) => {
     ...data,
   };
 
-  // Password ပါလာရင် hash ပြန်လုပ်
+  // Password ပါလာမှ hash
   if (data.password) {
-    updateData.password = hashSync(data.password, 10);
+    updateData.password =
+      hashSync(data.password, 10);
   }
 
-  // New profile image ပါလာရင်
+  // New profile image
   if (req.file) {
-    const extension = path.extname(req.file.originalname);
+    const extension = path.extname(
+      req.file.originalname
+    );
 
-    const imageName = `driver-${randomUUID()}${extension}`;
+    const imageName =
+      `driver-${randomUUID()}${extension}`;
 
     const newPath =
       `uploads/profiles/drivers/${imageName}`;
 
-    // temp image rename
-    fs.renameSync(req.file.path, newPath);
+    fs.renameSync(
+      req.file.path,
+      newPath
+    );
 
-    // old profile delete
+    // Delete old profile
     if (
       existingDriver.profile &&
       fs.existsSync(existingDriver.profile)
@@ -176,27 +260,29 @@ export const updateDriver = async (req: Request, res: Response) => {
       fs.unlinkSync(existingDriver.profile);
     }
 
-    // DB မှာ path string update
     updateData.profile = newPath;
   }
 
-  const driver = await prisma.driver.update({
-    where: { id },
+  const driver =
+    await prisma.driver.update({
+      where: {
+        id,
+      },
 
-    data: updateData,
+      data: updateData,
 
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      phone: true,
-      vehicleNo: true,
-      profile: true,
-      status: true,
-      townshipId: true,
-      createdAt: true,
-    },
-  });
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        phone: true,
+        vehicleNo: true,
+        profile: true,
+        status: true,
+        townshipId: true,
+        createdAt: true,
+      },
+    });
 
   return res.json({
     success: true,
@@ -205,15 +291,23 @@ export const updateDriver = async (req: Request, res: Response) => {
   });
 };
 
+
+// ==============================
+// DELETE DRIVER
+// ==============================
+
 export const deleteDriver = async (
   req: Request,
   res: Response
 ) => {
   const id = Number(req.params.id);
 
-  const driver = await prisma.driver.findUnique({
-    where: { id },
-  });
+  const driver =
+    await prisma.driver.findUnique({
+      where: {
+        id,
+      },
+    });
 
   if (!driver) {
     return res.status(404).json({
@@ -222,7 +316,6 @@ export const deleteDriver = async (
     });
   }
 
-  // Database records အရင် delete
   await prisma.$transaction([
     prisma.gPSLocation.deleteMany({
       where: {
@@ -237,7 +330,7 @@ export const deleteDriver = async (
     }),
   ]);
 
-  // DB delete success ဖြစ်ပြီးမှ profile image delete
+  // Delete profile after DB delete success
   if (
     driver.profile &&
     fs.existsSync(driver.profile)
@@ -245,7 +338,7 @@ export const deleteDriver = async (
     fs.unlinkSync(driver.profile);
   }
 
-  return res.json({
+  return res.status(200).json({
     success: true,
     message: "Driver deleted successfully",
   });

@@ -14,12 +14,13 @@ model City {
 }
 
 model Township {
-  id     Int    @id @default(autoincrement())
+  id     Int @id @default(autoincrement())
   name   String
   cityId Int
 
-  city City @relation(fields: [cityId], references: [id])
+  city    City     @relation(fields: [cityId], references: [id])
   drivers Driver[]
+
   @@unique([name, cityId])
 }
 
@@ -29,16 +30,16 @@ enum DriverStatus {
 }
 
 model Driver {
-  id           Int          @id @default(autoincrement())
-  name         String
-  email        String       @unique
-  phone        String
-  vehicleNo    String       @unique
-  password     String
-  profile      String?
-  status       DriverStatus @default(ACTIVE)
-  townshipId   Int
-  createdAt    DateTime     @default(now())
+  id         Int          @id @default(autoincrement())
+  name       String
+  email      String       @unique
+  phone      String
+  vehicleNo  String       @unique
+  password   String
+  profile    String?
+  status     DriverStatus @default(ACTIVE)
+  townshipId Int
+  createdAt  DateTime     @default(now())
 
   township     Township     @relation(fields: [townshipId], references: [id])
   gpsLocations GPSLocation[]
