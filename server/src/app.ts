@@ -1,3 +1,4 @@
+
 import express from "express";
 import cors from "cors";
 import prisma from "./db/prismaClient.js";
@@ -7,22 +8,30 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
-app.use("/api", routes);
 
 app.get("/health", (_req, res) => {
-  res.json({
+  return res.status(200).json({
     success: true,
-    message: "Backend is running",
+    message: "Secure Logistics backend is running",
   });
 });
 
 app.get("/db-health", async (_req, res) => {
-  await prisma.city.findMany();
+  try {
+    await prisma.city.findMany();
 
-  res.json({
-    success: true,
-    message: "Database connected",
-  });
+    return res.status(200).json({
+      success: true,
+      message: "Database connected",
+    });
+  } catch {
+    return res.status(500).json({
+      success: false,
+      message: "Database connection failed",
+    });
+  }
 });
+
+app.use("/api", routes);
 
 export default app;

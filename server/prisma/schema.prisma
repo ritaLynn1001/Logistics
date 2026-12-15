@@ -1,3 +1,4 @@
+
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -14,15 +15,16 @@ model City {
 }
 
 model Township {
-  id     Int    @id @default(autoincrement())
-  name   String
-  cityId Int
-  city   City   @relation(fields: [cityId], references: [id])
-  users  User[]
+  id      Int      @id @default(autoincrement())
+  name    String
+  cityId  Int
+
+  city    City     @relation(fields: [cityId], references: [id])
+  users   User[]
+  drivers Driver[]
 
   @@unique([name, cityId])
 }
-
 
 model Admin {
   id           Int      @id @default(autoincrement())
@@ -35,15 +37,48 @@ model Admin {
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
+  id                  Int      @id @default(autoincrement())
+  name                String
+  email               String   @unique
+  phone               String
+  password            String
+  mustChangePassword  Boolean  @default(true)
+  profileImage        String?
+  townshipId          Int
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  township Township @relation(fields: [townshipId], references: [id])
+}
+
+enum DriverStatus {
+  ACTIVE
+  BUSY
+}
+
+model Driver {
+  id           Int          @id @default(autoincrement())
   name         String
-  email        String   @unique
+  email        String       @unique
   phone        String
+  vehicleNo    String       @unique
   password     String
-  mustChangePassword Boolean @default(true)
-  profileImage String?
+  status       DriverStatus @default(ACTIVE)
   townshipId   Int
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-  township     Township @relation(fields: [townshipId], references: [id])
+  createdAt    DateTime     @default(now())
+
+  township     Township     @relation(fields: [townshipId], references: [id])
+  gpsLocations GPSLocation[]
+}
+
+model GPSLocation {
+  id         Int      @id @default(autoincrement())
+  driverId   Int
+  latitude   Float
+  longitude  Float
+  recordedAt DateTime @default(now())
+
+  driver Driver @relation(fields: [driverId], references: [id])
+
+  @@index([driverId, recordedAt])
 }
