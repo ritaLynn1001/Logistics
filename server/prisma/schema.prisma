@@ -18,9 +18,38 @@ model Township {
   name   String
   cityId Int
 
-  city City @relation(fields: [cityId], references: [id])
+  city    City     @relation(fields: [cityId], references: [id])
+  users   User[]
   drivers Driver[]
+
   @@unique([name, cityId])
+}
+
+model Admin {
+  id           Int      @id @default(autoincrement())
+  name         String
+  email        String   @unique
+  password     String
+  profileImage String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model User {
+  sentPackages       Package[] @relation("SentPackages")
+  receivedPackages   Package[] @relation("ReceivedPackages")
+  id                 Int       @id @default(autoincrement())
+  name               String
+  email              String    @unique
+  phone              String
+  password           String
+  mustChangePassword Boolean   @default(true)
+  profileImage       String?
+  townshipId         Int
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  township Township @relation(fields: [townshipId], references: [id])
 }
 
 enum DriverStatus {
@@ -29,17 +58,17 @@ enum DriverStatus {
 }
 
 model Driver {
-  id           Int          @id @default(autoincrement())
-  name         String
-  email        String       @unique
-  phone        String
-  vehicleNo    String       @unique
-  password     String
-  status       DriverStatus @default(ACTIVE)
-  townshipId   Int
-  createdAt    DateTime     @default(now())
+  id         Int          @id @default(autoincrement())
+  name       String
+  email      String       @unique
+  phone      String
+  vehicleNo  String       @unique
+  password   String
+  status     DriverStatus @default(ACTIVE)
+  townshipId Int
+  createdAt  DateTime     @default(now())
 
-  township     Township     @relation(fields: [townshipId], references: [id])
+  township     Township      @relation(fields: [townshipId], references: [id])
   gpsLocations GPSLocation[]
 }
 
@@ -53,4 +82,29 @@ model GPSLocation {
   driver Driver @relation(fields: [driverId], references: [id])
 
   @@index([driverId, recordedAt])
+}
+
+enum PackageStatus {
+  PENDING
+  DELIVERY
+  RECEIVED
+}
+
+model Package {
+  id          Int           @id @default(autoincrement())
+  trackingId  String        @unique
+  packageType String
+  weight      Float
+  status      PackageStatus @default(PENDING)
+
+  senderId   Int
+  receiverId Int
+
+  qrToken String @unique
+
+  sender   User @relation("SentPackages", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedPackages", fields: [receiverId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
