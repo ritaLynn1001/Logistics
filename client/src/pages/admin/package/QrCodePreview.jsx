@@ -1,7 +1,7 @@
 import React, { useMemo } from "react";
 import QRCode from "react-qr-code";
 
-QRCodePreview = React.memo(({ packageInfo }) => {
+const QRCodePreview = React.memo(({ packageInfo }) => {
   const qrValue = useMemo(() => {
     const data = {
       id: packageInfo.packageId || "PKG001",

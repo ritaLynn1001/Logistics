@@ -1,6 +1,6 @@
 import React, { useState, useCallback } from "react";
-import PackageForm from "./components/PackageForm";
-import Preview from "./components/Preview";
+import PackageForm from "./PackageForm";
+import Preview from "./Preview";
 
 const INITIAL_PACKAGE_INFO = {
   packageId: "",
@@ -69,7 +69,6 @@ const Create = () => {
   return (
     <div className="min-h-screen bg-[#F8FAFC] p-6 md:p-8 flex items-start justify-center">
       <div className="w-full max-w-5xl flex flex-col lg:flex-row items-start justify-center gap-6">
-        {/* Form Column */}
         <div className="w-full lg:w-1/2 max-w-[480px]">
           <PackageForm
             packageInfo={packageInfo}
