@@ -12,8 +12,9 @@ const Header = ({title, role, createUrl}) => {
             </div>
             <button 
             onClick={() => handleAddUser({createUrl})}
-            className="bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg font-medium transition-colors cursor-pointer"
             >
+            <span aria-hidden="true" className="text-xl leading-none">+</span>
             {role}
             </button>
         </div>

@@ -71,12 +71,12 @@ const CreateUser = () => {
         console.log("submitting form data", formData);
     }
     return (
-        <section className="relative min-h-screen w-screen bg-purple-300 flex flex-col justify-center">
-            <button onClick={backToDashboard} className="fixed top-4 left-4 text-lg font-bold  w-10 h-10 bg-white rounded-full flex items-center justify-center"><IoArrowBackSharp className="text-xl text-purple-600 font-bold" /></button>
+        <section className="relative min-h-screen w-screen bg-gray-200 flex flex-col justify-center">
+            <button onClick={backToDashboard} className="fixed top-4 left-4 text-lg font-bold  w-10 h-10 bg-white rounded-full flex items-center justify-center"><IoArrowBackSharp className="text-xl text-red-500 font-bold" /></button>
             <div className="mt-10 bg-slate-50 rounded-lg self-center shadow-lg p-4 w-64 min-w-100 max-w-150 flex flex-col">
                 <div className="p-4 flex justify-between items-center">
                     <h4 className="text-slate-800 text-lg font-semibold">Create User</h4>
-                    <button className="bg-purple-300 rounded-full p-1" onClick={handleForm}>
+                    <button className="bg-red-500 rounded-full p-1" onClick={handleForm}>
                         {
                             openForm ? <RiCloseLine className="text-xl font-bold text-white"/> : <IoIosPersonAdd className="text-xl font-bold text-white"/>
                         }
@@ -163,9 +163,10 @@ const CreateUser = () => {
                     </div>
                 </div>
                     {/* cancel && create */}
-                    <div className="w-full flex justify-end items-center gap-1.5">
-                        <button type="button" onClick={backToDashboard} className="px-8 py-2 rounded-lg text-sm font-semibold bg-white text-slate-800 outline-2 outline-red-500 hover:outline-none hover:bg-red-500 hover:text-white">Cancel</button>
-                        <button type="submit" className="px-8 py-2  rounded-lg text-sm font-semibold bg-blue-500 text-white hover:outline-none hover:bg-purple-700 hover:text-white">Create</button>
+                    <div className="w-full flex justify-end items-center gap-1.5 mt-2">
+                        <button type="button" onClick={backToDashboard} className="px-8 py-2 rounded-lg text-sm font-semibold text-slate-800 outline outline-red-400 bg-white
+                        hover:outline-none hover:bg-red-500 hover:text-white">Cancel</button>
+                        <button type="submit" className="px-8 py-2  rounded-lg text-sm font-semibold text-slate-800 outline outline-blue-400 hover:outline-none hover:bg-blue-500 hover:text-white">Create</button>
                     </div>
                     
                 </form>

@@ -116,6 +116,12 @@ export const getAllUsers = async(
         email: true,
         phone: true,
         townshipId: true,
+        township: {
+          select: {
+            name: true,
+            city: { select: { name: true } },
+          },
+        },
         profileImage: true,
         mustChangePassword: true,
         createdAt: true,
@@ -282,7 +288,7 @@ export const deleteUser = async (
         success: false,
         message: "Invalid user Id",
       });
-      return;
+      return; 
     }
 
    await prisma.user.delete({

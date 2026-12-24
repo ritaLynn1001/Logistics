@@ -1,14 +1,25 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { drivers as initialDrivers } from "../../../data/userData.js";
 import { usePagination } from "../../../utils/usePagination.jsx";
 
 import Header from "../../../components/adminDashboard/Header.jsx";
+import SearchItem from "../../../components/SearchItem.jsx";
 import PaginationFooter from "../../../utils/PaginationFooter.jsx";
 const DriverList = () => {
   const [drivers, setDrivers] = useState(initialDrivers);
+  const [search, setSearch] = useState("");
+  const filteredDrivers = useMemo(() => {
+    const query = search.trim().toLowerCase();
+    if (!query) return drivers;
+
+    return drivers.filter((driver) =>
+      [driver.name, driver.email, driver.phoneNumber, driver.townShip, driver.city, driver.status, driver.vehicleNumber]
+        .some((value) => String(value ?? "").toLowerCase().includes(query)),
+    );
+  }, [drivers, search]);
   const { currentPage, setCurrentPage, startIndex, lastIndex, totalPages } =
-    usePagination(drivers.length, 5);
-  const driverCountPerPage = drivers.slice(startIndex, lastIndex);
+    usePagination(filteredDrivers.length, 5);
+  const driverCountPerPage = filteredDrivers.slice(startIndex, lastIndex);
 
   function changeStatusColor({ status }) {
     return `${status === "active" ? "text-green-500 bg-green-100" : "text-yellow-600 bg-yellow-100"} font-semibold px-2 py-1 rounded-md `;
@@ -20,6 +31,16 @@ const DriverList = () => {
         role="Add New Driver"
         createUrl="/createDriver"
       />
+      <div className="mb-4">
+        <SearchItem
+          value={search}
+          onChange={(value) => {
+            setSearch(value);
+            setCurrentPage(1);
+          }}
+          placeholder="Search drivers..."
+        />
+      </div>
       <div className="overflow-x-auto border border-gray-200 rounded-lg bg-white">
         <table className="w-full text-left border-collapse">
           <thead>
@@ -34,7 +55,13 @@ const DriverList = () => {
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200 text-sm text-gray-700">
-            {driverCountPerPage.map((driver) => (
+            {driverCountPerPage.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-6 text-center text-gray-500">
+                  No drivers found.
+                </td>
+              </tr>
+            ) : driverCountPerPage.map((driver) => (
               <tr
                 key={driver.id}
                 className="hover:bg-gray-50 transition-colors"
@@ -69,7 +96,7 @@ const DriverList = () => {
         totalPages={totalPages}
         startIndex={startIndex}
         lastIndex={lastIndex}
-        totalItems={drivers.length}
+        totalItems={filteredDrivers.length}
         onPageChange={setCurrentPage}
       />
     </div>
