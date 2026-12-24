@@ -1,9 +1,9 @@
 import type { Request, Response } from "express";
-import prisma from "../db/prismaClient";
+import prisma from "../db/prismaClient.js";
 import {
   saveDriverLocation,
   getLatestDriverLocation,
-} from "../services/trackingService";
+} from "../services/trackingService.js";
 
 export const updateLocation = async (req: Request, res: Response) => {
   const { driverId, latitude, longitude } = req.body;

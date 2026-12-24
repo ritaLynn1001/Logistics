@@ -27,13 +27,11 @@ const Preview = React.memo(({ packageInfo }) => {
         Preview Screen
       </h3>
 
-      {/* Two-Column Grid: Details & QR */}
       <div className="flex flex-col sm:flex-row gap-4">
         <PreviewDetails packageInfo={packageInfo} />
         <QRCodePreview packageInfo={packageInfo} />
       </div>
 
-      {/* Status Guide Footer */}
       <div className="mt-6 pt-5 border-t border-slate-100">
         <h5 className="text-xs font-bold text-[#1E293B] mb-3">
           QR Code Status

@@ -1,4 +1,4 @@
-import prisma from "../db/prismaClient";
+import prisma from "../db/prismaClient.js";
 
 export const saveDriverLocation = async (
   driverId: number,

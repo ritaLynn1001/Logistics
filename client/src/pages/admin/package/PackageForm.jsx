@@ -13,7 +13,6 @@ const PackageForm = React.memo(
   }) => {
     return (
       <div className="w-full max-w-[480px] bg-white rounded-2xl p-6 sm:p-7 shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-slate-100/80">
-        {/* Header */}
         <div className="flex items-center gap-3.5 mb-6">
           <button
             type="button"
@@ -29,7 +28,6 @@ const PackageForm = React.memo(
         </div>
 
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
-          {/* Sender Name */}
           <div className="w-full">
             <label
               className="block mb-1.5 text-xs font-semibold text-[#334155]"
@@ -49,7 +47,6 @@ const PackageForm = React.memo(
             />
           </div>
 
-          {/* Receiver Name */}
           <div className="w-full">
             <label
               className="block mb-1.5 text-xs font-semibold text-[#334155]"
@@ -69,7 +66,6 @@ const PackageForm = React.memo(
             />
           </div>
 
-          {/* Package Type */}
           <div className="w-full">
             <label
               className="block mb-1.5 text-xs font-semibold text-[#334155]"
@@ -84,7 +80,6 @@ const PackageForm = React.memo(
             />
           </div>
 
-          {/* Weight */}
           <div className="w-full">
             <label
               className="block mb-1.5 text-xs font-semibold text-[#334155]"
@@ -106,7 +101,6 @@ const PackageForm = React.memo(
             />
           </div>
 
-          {/* Quick Access Info Cards */}
           <div className="grid grid-cols-2 gap-3 mt-1.5">
             <div className="flex items-center gap-3 p-3 bg-[#F8FAFC] border border-[#E2E8F0]/60 rounded-xl">
               <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-white border border-[#E2E8F0] text-[#64748B]">
@@ -133,7 +127,6 @@ const PackageForm = React.memo(
             </div>
           </div>
 
-          {/* Action Buttons */}
           <div className="mt-4 flex justify-end items-center gap-2.5">
             <button
               type="button"
@@ -157,3 +150,4 @@ const PackageForm = React.memo(
 
 PackageForm.displayName = "PackageForm";
 export default PackageForm;
+ 

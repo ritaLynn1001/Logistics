@@ -4,7 +4,7 @@ import {
   getDriverById,
   getDrivers,
   updateDriver,
-} from "../controllers/driverController";
+} from "../controllers/driverController.js";
 
 const router = Router();
 
