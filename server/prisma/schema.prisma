@@ -1,4 +1,3 @@
-
 generator client {
   provider = "prisma-client"
   output   = "../src/generated/prisma"
@@ -15,9 +14,9 @@ model City {
 }
 
 model Township {
-  id      Int      @id @default(autoincrement())
-  name    String
-  cityId  Int
+  id     Int    @id @default(autoincrement())
+  name   String
+  cityId Int
 
   city    City     @relation(fields: [cityId], references: [id])
   users   User[]
@@ -49,6 +48,9 @@ model User {
   updatedAt          DateTime @updatedAt
 
   township Township @relation(fields: [townshipId], references: [id])
+
+  sentPackages     Package[] @relation("SentPackages")
+  receivedPackages Package[] @relation("ReceivedPackages")
 }
 
 enum DriverStatus {
@@ -57,17 +59,18 @@ enum DriverStatus {
 }
 
 model Driver {
-  id           Int          @id @default(autoincrement())
-  name         String
-  email        String       @unique
-  phone        String
-  vehicleNo    String       @unique
-  password     String
-  status       DriverStatus @default(ACTIVE)
-  townshipId   Int
-  createdAt    DateTime     @default(now())
+  id         Int          @id @default(autoincrement())
+  name       String
+  email      String       @unique
+  phone      String
+  vehicleNo  String       @unique
+  password   String
+  profile    String?
+  status     DriverStatus @default(ACTIVE)
+  townshipId Int
+  createdAt  DateTime     @default(now())
 
-  township     Township     @relation(fields: [townshipId], references: [id])
+  township     Township      @relation(fields: [townshipId], references: [id])
   gpsLocations GPSLocation[]
 }
 
@@ -81,4 +84,29 @@ model GPSLocation {
   driver Driver @relation(fields: [driverId], references: [id])
 
   @@index([driverId, recordedAt])
+}
+
+enum PackageStatus {
+  PENDING
+  DELIVERY
+  RECEIVED
+}
+
+model Package {
+  id          Int           @id @default(autoincrement())
+  trackingId  String        @unique
+  packageType String
+  weight      Float
+  status      PackageStatus @default(PENDING)
+
+  senderId   Int
+  receiverId Int
+
+  qrToken String @unique
+
+  sender   User @relation("SentPackages", fields: [senderId], references: [id])
+  receiver User @relation("ReceivedPackages", fields: [receiverId], references: [id])
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
