@@ -10,30 +10,41 @@ const CreateUser = () => {
         name: "",
         phone: "",
         email: "",
+        password: "",
         township: "",
         city: ""
     })
     const navigate = useNavigate();
     const [cities,setCities] = useState([]);
     const [townships, setTownships] = useState([]);
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState("");
 
     const fetchCities = async() => {
         try{
-            const res  = await fetch("/cities");
-            const data  = await res.json();
-            setCities(data);
+            const res  = await fetch("/api/locations/cities");
+            const result  = await res.json();
+            if (!res.ok) throw new Error(result.message || "Could not load cities");
+            setCities(result.data ?? []);
         }catch(error){
             console.error("Failed to fetch cities:", error);
         }
     };
 
-    const fetchTownShips = async()=>{
+    const fetchTownShips = async(cityId)=>{
+        if (!cityId) {
+            setTownships([]);
+            return;
+        }
+
         try{
-            const res = await fetch("/cities/${formData.city}/townships");
-            const data = await res.json();
-            setTownships(data);
+            const res = await fetch(`/api/locations/cities/${cityId}/townships`);
+            const result = await res.json();
+            if (!res.ok) throw new Error(result.message || "Could not load townships");
+            setTownships(result.data ?? []);
         }catch(error){
-            console.error("Failed to fetch townhsips", error);
+            console.error("Failed to fetch townships:", error);
+            setTownships([]);
         }
     }
 
@@ -42,7 +53,7 @@ const CreateUser = () => {
     },[]);
 
     useEffect(()=>{
-        fetchTownShips();
+        fetchTownShips(formData.city);
     },[formData.city]);
 
     const handleChange = (e) => {
@@ -66,9 +77,36 @@ const CreateUser = () => {
         navigate("/admin");
     }
 
-    const handleSubmit = (e) => {
+    const handleSubmit = async (e) => {
         e.preventDefault();
-        console.log("submitting form data", formData);
+        setSubmitting(true);
+        setError("");
+        try {
+            const token = sessionStorage.getItem("token");
+            const res = await fetch("/api/users", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
+                body: JSON.stringify({
+                    name: formData.name,
+                    phone: formData.phone,
+                    email: formData.email,
+                    password: formData.password,
+                    townshipId: Number(formData.township),
+                }),
+            });
+            const result = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                throw new Error(result.message || "Failed to create user.");
+            }
+            navigate("/admin/users");
+        } catch (err) {
+            setError(err.message || "Unable to reach the server.");
+        } finally {
+            setSubmitting(false);
+        }
     }
     return (
         <section className="relative min-h-screen w-screen bg-gray-200 flex flex-col justify-center">
@@ -90,11 +128,13 @@ const CreateUser = () => {
                     
                 
                 <form onSubmit={handleSubmit} className="myForm p-4 flex flex-col items-start justify-center gap-6 ">
+                    {error && <p role="alert" className="w-full rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
                     <div className="w-full">
                         <label className="block mb-1 text-slate-700 text-sm font-semibold" >User Name</label>
                         <input 
                         type="text" 
                         name="name"
+                        required
                         value={formData.name}
                         onChange={handleChange}
                         placeholder="Enter user name"
@@ -106,6 +146,7 @@ const CreateUser = () => {
                         <input 
                         type="tel"
                         name="phone"
+                        required
                         value={formData.phone}
                         onChange={handleChange} 
                         placeholder="Enter phone number"
@@ -117,11 +158,25 @@ const CreateUser = () => {
                         <input 
                         type="email" 
                         name="email"
+                        required
                         value={formData.email}
                         onChange={handleChange}
                         placeholder="Enter email"
                         className="w-full bg-white px-4 py-2 rounded-sm shadow-sm text-slate-600 text-sm hover:outline-1 outline-purple-600"
 
+                        />
+                    </div>
+                    <div className="w-full">
+                        <label className="block mb-1 text-slate-700 text-sm font-semibold">Password</label>
+                        <input
+                        type="password"
+                        name="password"
+                        required
+                        minLength={8}
+                        value={formData.password}
+                        onChange={handleChange}
+                        placeholder="Enter initial password (at least 8 characters)"
+                        className="w-full bg-white px-4 py-2 rounded-sm shadow-sm text-slate-600 text-sm hover:outline-1 outline-purple-600"
                         />
                     </div>
                    <div className="w-full flex justify-center items-center gap-2">
@@ -130,6 +185,7 @@ const CreateUser = () => {
                         <select 
                         id="city"
                         name="city"
+                        required
                         value={formData.city}
                         onChange={handleChange}
                         placeholder="Select City"
@@ -148,6 +204,7 @@ const CreateUser = () => {
                         <select 
                         id="township" 
                         name="township"
+                        required
                         value={formData.township}
                         onChange={handleChange}
                         disabled={!formData.city}
@@ -166,7 +223,7 @@ const CreateUser = () => {
                     <div className="w-full flex justify-end items-center gap-1.5 mt-2">
                         <button type="button" onClick={backToDashboard} className="px-8 py-2 rounded-lg text-sm font-semibold text-slate-800 outline outline-red-400 bg-white
                         hover:outline-none hover:bg-red-500 hover:text-white">Cancel</button>
-                        <button type="submit" className="px-8 py-2  rounded-lg text-sm font-semibold text-slate-800 outline outline-blue-400 hover:outline-none hover:bg-blue-500 hover:text-white">Create</button>
+                        <button type="submit" disabled={submitting} className="px-8 py-2 rounded-lg text-sm font-semibold text-slate-800 outline outline-blue-400 hover:outline-none hover:bg-blue-500 hover:text-white disabled:cursor-not-allowed disabled:opacity-60">{submitting ? "Creating..." : "Create"}</button>
                     </div>
                     
                 </form>

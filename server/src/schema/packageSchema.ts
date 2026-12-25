@@ -8,3 +8,7 @@ export const createPackageSchema = z.object({
 });
 
 export const updatePackageSchema = createPackageSchema.partial();
+
+export const assignPackageSchema = z.object({
+  driverId: z.coerce.number().int().positive(),
+});

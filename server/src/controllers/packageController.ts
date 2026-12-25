@@ -1,11 +1,13 @@
 import type { Request, Response } from "express";
 import { randomUUID } from "crypto";
 
-import prisma from "../db/prismaClient";
-import { createPackageSchema } from "../schema/packageSchema";
-import type { Request, Response } from "express";
-import { paginationSchema } from "../schema/paginationSchema";
-import { updatePackageSchema } from "../schema/packageSchema";
+import prisma from "../db/prismaClient.js";
+import {
+  assignPackageSchema,
+  createPackageSchema,
+  updatePackageSchema,
+} from "../schema/packageSchema.js";
+import { paginationSchema } from "../schema/paginationSchema.js";
 // CREATE PACKAGE
 export const createPackage = async (
   req: Request,
@@ -76,6 +78,12 @@ export const createPackage = async (
             id: true,
             name: true,
             email: true,
+            township: {
+              select: {
+                name: true,
+                city: { select: { id: true, name: true } },
+              },
+            },
           },
         },
       },
@@ -176,6 +184,25 @@ export const getPackages = async (
               id: true,
               name: true,
               email: true,
+              township: {
+                select: {
+                  name: true,
+                  city: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+          driver: {
+            select: {
+              id: true,
+              name: true,
+              phone: true,
+              status: true,
+              township: {
+                select: {
+                  city: { select: { id: true, name: true } },
+                },
+              },
             },
           },
         },
@@ -201,6 +228,64 @@ export const getPackages = async (
       success: false,
       message: "Failed to get packages",
     });
+  }
+};
+
+export const assignPackage = async (req: Request, res: Response) => {
+  try {
+    const packageId = Number(req.params.id);
+    if (!Number.isInteger(packageId) || packageId <= 0) {
+      return res.status(400).json({ success: false, message: "Invalid package ID" });
+    }
+
+    const { driverId } = assignPackageSchema.parse(req.body);
+    const [packageRecord, driver] = await Promise.all([
+      prisma.package.findUnique({
+        where: { id: packageId },
+        include: { receiver: { select: { township: { select: { cityId: true } } } } },
+      }),
+      prisma.driver.findUnique({
+        where: { id: driverId },
+        select: { id: true, status: true, township: { select: { cityId: true } } },
+      }),
+    ]);
+
+    if (!packageRecord) {
+      return res.status(404).json({ success: false, message: "Package not found" });
+    }
+    if (!driver) {
+      return res.status(404).json({ success: false, message: "Driver not found" });
+    }
+    if (packageRecord.status !== "PENDING") {
+      return res.status(409).json({ success: false, message: "Only pending packages can be assigned" });
+    }
+    if (driver.status !== "ACTIVE") {
+      return res.status(409).json({ success: false, message: "Driver is not active" });
+    }
+    if (packageRecord.receiver.township.cityId !== driver.township.cityId) {
+      return res.status(400).json({ success: false, message: "Driver must be in the package destination city" });
+    }
+
+    const [updatedPackage] = await prisma.$transaction([
+      prisma.package.update({
+        where: { id: packageId },
+        data: { driverId, status: "DELIVERY" },
+        include: {
+          sender: { select: { id: true, name: true } },
+          receiver: { select: { id: true, name: true } },
+          driver: { select: { id: true, name: true, status: true } },
+        },
+      }),
+      prisma.driver.update({ where: { id: driverId }, data: { status: "BUSY" } }),
+    ]);
+
+    return res.status(200).json({
+      success: true,
+      message: "Package assigned successfully",
+      data: updatedPackage,
+    });
+  } catch (error) {
+    return res.status(500).json({ success: false, message: "Failed to assign package" });
   }
 };
 
@@ -264,7 +349,16 @@ export const updatePackage = async (
 
     const updatedPackage = await prisma.package.update({
       where: { id },
-      data,
+      data: {
+        ...(data.senderId !== undefined && {
+          sender: { connect: { id: data.senderId } },
+        }),
+        ...(data.receiverId !== undefined && {
+          receiver: { connect: { id: data.receiverId } },
+        }),
+        ...(data.packageType !== undefined && { packageType: data.packageType }),
+        ...(data.weight !== undefined && { weight: data.weight }),
+      },
       include: {
         sender: {
           select: {

@@ -3,18 +3,11 @@ import QRCode from "react-qr-code";
 
 const QRCodePreview = React.memo(({ packageInfo }) => {
   const qrValue = useMemo(() => {
-    const data = {
-      id: packageInfo.packageId || "PKG001",
-      sender: packageInfo.senderName,
-      receiver: packageInfo.receiverName,
-      type: packageInfo.type,
-      weight: packageInfo.weight
-        ? `${Number(packageInfo.weight).toFixed(2)} kg`
-        : "0.00 kg",
-      status: packageInfo.status || "Pending",
-    };
-    return JSON.stringify(data);
-  }, [packageInfo]);
+    return JSON.stringify({
+      trackingId: packageInfo.packageId,
+      token: packageInfo.qrToken,
+    });
+  }, [packageInfo.packageId, packageInfo.qrToken]);
 
   return (
     <div className="flex-1 bg-[#F8FAFC] border border-[#E2E8F0]/80 rounded-2xl p-5 flex flex-col items-center justify-between min-w-[200px]">

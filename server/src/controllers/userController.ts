@@ -1,7 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 import prisma from "../db/prismaClient.js";
 import { createUserSchema, updateUserSchema,userQuerySchema, changePasswordSchema  } from "../schema/userSchema.js";
-import { generatePassword, hashPassword, comparePassword } from "../utils/password.js";
+import { hashPassword, comparePassword } from "../utils/password.js";
 import { sendTemporaryPasswordEmail } from "../utils/email.js";
 import { getPagination} from "../utils/pagination.js";
 import { paginationSchema } from "../schema/paginationSchema.js";
@@ -16,11 +16,8 @@ export const createUser = async (
     // 1. Validate admin's input
     const validatedData = createUserSchema.parse(req.body); //schema.parse() will check the input data
 
-    // 2. Generate temporary password
-    const temporaryPassword = generatePassword();
-
-    // 3. Hash the password
-    const hashedPassword = await hashPassword(temporaryPassword);
+    // Hash the password received from the create-user form.
+    const hashedPassword = await hashPassword(validatedData.password);
 
     // 4. Create user in database
     const user = await prisma.user.create({
@@ -48,7 +45,7 @@ export const createUser = async (
         await sendTemporaryPasswordEmail(
         user.email,
         user.name,
-        temporaryPassword
+        validatedData.password
         );
 
     // 6. Send response

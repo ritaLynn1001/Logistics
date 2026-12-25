@@ -72,6 +72,7 @@ model Driver {
 
   township     Township      @relation(fields: [townshipId], references: [id])
   gpsLocations GPSLocation[]
+  packages     Package[]
 }
 
 model GPSLocation {
@@ -104,9 +105,13 @@ model Package {
 
   qrToken String @unique
 
-  sender   User @relation("SentPackages", fields: [senderId], references: [id])
-  receiver User @relation("ReceivedPackages", fields: [receiverId], references: [id])
+  sender   User    @relation("SentPackages", fields: [senderId], references: [id])
+  receiver User    @relation("ReceivedPackages", fields: [receiverId], references: [id])
+  driverId Int?
+  driver   Driver? @relation(fields: [driverId], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([driverId])
 }

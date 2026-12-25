@@ -6,6 +6,9 @@ const PackageForm = React.memo(
   ({
     packageInfo,
     packageTypes,
+    users,
+    loadingUsers,
+    submitting,
     onChange,
     onSelectType,
     onReset,
@@ -31,39 +34,43 @@ const PackageForm = React.memo(
           <div className="w-full">
             <label
               className="block mb-1.5 text-xs font-semibold text-[#334155]"
-              htmlFor="senderName"
+              htmlFor="senderId"
             >
               Sender Name
             </label>
-            <input
-              id="senderName"
-              type="text"
-              name="senderName"
-              value={packageInfo.senderName}
+            <select
+              id="senderId"
+              name="senderId"
+              value={packageInfo.senderId}
               onChange={onChange}
-              placeholder="Enter sender name"
               required
+              disabled={loadingUsers}
               className="w-full bg-white px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#334155] placeholder-[#94A3B8] focus:outline-none focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1] transition-all"
-            />
+            >
+              <option value="">{loadingUsers ? "Loading users..." : "Select sender"}</option>
+              {users.map((user) => <option key={user.id} value={user.id}>{user.name} ({user.email})</option>)}
+            </select>
           </div>
 
           <div className="w-full">
             <label
               className="block mb-1.5 text-xs font-semibold text-[#334155]"
-              htmlFor="receiverName"
+              htmlFor="receiverId"
             >
               Receiver Name
             </label>
-            <input
-              id="receiverName"
-              type="text"
-              name="receiverName"
-              value={packageInfo.receiverName}
+            <select
+              id="receiverId"
+              name="receiverId"
+              value={packageInfo.receiverId}
               onChange={onChange}
-              placeholder="Enter receiver name"
               required
+              disabled={loadingUsers}
               className="w-full bg-white px-3.5 py-2.5 rounded-lg border border-[#E2E8F0] text-sm text-[#334155] placeholder-[#94A3B8] focus:outline-none focus:border-[#6366F1] focus:ring-1 focus:ring-[#6366F1] transition-all"
-            />
+            >
+              <option value="">{loadingUsers ? "Loading users..." : "Select receiver"}</option>
+              {users.map((user) => <option key={user.id} value={user.id}>{user.name} ({user.email})</option>)}
+            </select>
           </div>
 
           <div className="w-full">
@@ -74,7 +81,7 @@ const PackageForm = React.memo(
               Package Type
             </label>
             <PackageTypeDropdown
-              value={packageInfo.type}
+              value={packageInfo.packageType}
               options={packageTypes}
               onSelect={onSelectType}
             />
@@ -91,7 +98,7 @@ const PackageForm = React.memo(
               id="weight"
               type="number"
               step="0.01"
-              min="0"
+              min="0.01"
               name="weight"
               value={packageInfo.weight}
               onChange={onChange}
@@ -137,9 +144,10 @@ const PackageForm = React.memo(
             </button>
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#6366F1] hover:bg-[#4F46E5] text-white shadow-sm transition-colors"
+              disabled={submitting || loadingUsers}
+              className="px-5 py-2.5 rounded-xl text-xs font-semibold bg-[#6366F1] hover:bg-[#4F46E5] text-white shadow-sm transition-colors disabled:cursor-not-allowed disabled:opacity-60"
             >
-              Create Package
+              {submitting ? "Creating..." : "Create Package"}
             </button>
           </div>
         </form>
@@ -150,4 +158,3 @@ const PackageForm = React.memo(
 
 PackageForm.displayName = "PackageForm";
 export default PackageForm;
- 
