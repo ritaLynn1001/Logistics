@@ -1,45 +1,20 @@
-/*
-  Warnings:
+-- CreateEnum (safe if it already exists)
+DO $$
+BEGIN
+    CREATE TYPE "PackageStatus" AS ENUM (
+        'PENDING',
+        'DELIVERY',
+        'RECEIVED'
+    );
+EXCEPTION
+    WHEN duplicate_object THEN NULL;
+END $$;
 
-  - You are about to drop the column `profile` on the `Driver` table. All the data in the column will be lost.
+-- Drop profile only if it still exists
+ALTER TABLE "Driver"
+DROP COLUMN IF EXISTS "profile";
 
-*/
--- CreateEnum
-CREATE TYPE "PackageStatus" AS ENUM ('PENDING', 'DELIVERY', 'RECEIVED');
-
--- AlterTable
-ALTER TABLE "Driver" DROP COLUMN "profile";
-
--- CreateTable
-CREATE TABLE "Admin" (
-    "id" SERIAL NOT NULL,
-    "name" TEXT NOT NULL,
-    "email" TEXT NOT NULL,
-    "password" TEXT NOT NULL,
-    "profileImage" TEXT,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "Admin_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
-CREATE TABLE "User" (
-    "id" SERIAL NOT NULL,
-    "name" TEXT NOT NULL,
-    "email" TEXT NOT NULL,
-    "phone" TEXT NOT NULL,
-    "password" TEXT NOT NULL,
-    "mustChangePassword" BOOLEAN NOT NULL DEFAULT true,
-    "profileImage" TEXT,
-    "townshipId" INTEGER NOT NULL,
-    "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    "updatedAt" TIMESTAMP(3) NOT NULL,
-
-    CONSTRAINT "User_pkey" PRIMARY KEY ("id")
-);
-
--- CreateTable
+-- Create Package table
 CREATE TABLE "Package" (
     "id" SERIAL NOT NULL,
     "trackingId" TEXT NOT NULL,
@@ -55,23 +30,20 @@ CREATE TABLE "Package" (
     CONSTRAINT "Package_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
-CREATE UNIQUE INDEX "Admin_email_key" ON "Admin"("email");
+-- Package indexes
+CREATE UNIQUE INDEX "Package_trackingId_key"
+ON "Package"("trackingId");
 
--- CreateIndex
-CREATE UNIQUE INDEX "User_email_key" ON "User"("email");
+CREATE UNIQUE INDEX "Package_qrToken_key"
+ON "Package"("qrToken");
 
--- CreateIndex
-CREATE UNIQUE INDEX "Package_trackingId_key" ON "Package"("trackingId");
+-- Package foreign keys
+ALTER TABLE "Package"
+ADD CONSTRAINT "Package_senderId_fkey"
+FOREIGN KEY ("senderId") REFERENCES "User"("id")
+ON DELETE RESTRICT ON UPDATE CASCADE;
 
--- CreateIndex
-CREATE UNIQUE INDEX "Package_qrToken_key" ON "Package"("qrToken");
-
--- AddForeignKey
-ALTER TABLE "User" ADD CONSTRAINT "User_townshipId_fkey" FOREIGN KEY ("townshipId") REFERENCES "Township"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Package" ADD CONSTRAINT "Package_senderId_fkey" FOREIGN KEY ("senderId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "Package" ADD CONSTRAINT "Package_receiverId_fkey" FOREIGN KEY ("receiverId") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "Package"
+ADD CONSTRAINT "Package_receiverId_fkey"
+FOREIGN KEY ("receiverId") REFERENCES "User"("id")
+ON DELETE RESTRICT ON UPDATE CASCADE;
