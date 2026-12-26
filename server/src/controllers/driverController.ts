@@ -3,11 +3,9 @@ import { hashSync } from "bcryptjs";
 import prisma from "../db/prismaClient.js";
 import {
   createDriverSchema,
+  driverQuerySchema,
   updateDriverSchema,
-import 
 } from "../schema/driverSchema.js";
-
-import { paginationSchema } from "../schema/paginationSchema.js";
 
 export const createDriver = async (req: Request, res: Response) => {
   const data = createDriverSchema.parse(req.body);
@@ -48,12 +46,41 @@ export const createDriver = async (req: Request, res: Response) => {
 };
 
 export const getDrivers = async (req: Request, res: Response) => {
-  const { page, limit } = paginationSchema.parse(req.query);
+  const { page, limit, search } = driverQuerySchema.parse(req.query);
 
   const skip = (page - 1) * limit;
+  const where = search
+    ? {
+        OR: [
+          { name: { contains: search, mode: "insensitive" as const } },
+          { email: { contains: search, mode: "insensitive" as const } },
+          { phone: { contains: search } },
+          { vehicleNo: { contains: search, mode: "insensitive" as const } },
+          {
+            township: {
+              is: {
+                name: { contains: search, mode: "insensitive" as const },
+              },
+            },
+          },
+          {
+            township: {
+              is: {
+                city: {
+                  is: {
+                    name: { contains: search, mode: "insensitive" as const },
+                  },
+                },
+              },
+            },
+          },
+        ],
+      }
+    : {};
 
   const [drivers, total] = await Promise.all([
     prisma.driver.findMany({
+      where,
       skip,
       take: limit,
       orderBy: {
@@ -65,14 +92,23 @@ export const getDrivers = async (req: Request, res: Response) => {
         email: true,
         phone: true,
         vehicleNo: true,
-        profile: true,
         status: true,
         townshipId: true,
+        township: {
+          select: {
+            name: true,
+            city: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
         createdAt: true,
       },
     }),
 
-    prisma.driver.count(),
+    prisma.driver.count({ where }),
   ]);
 
   return res.status(200).json({
@@ -123,22 +159,20 @@ export const updateDriver = async (req: Request, res: Response) => {
 
   const driver = await prisma.driver.update({
     where: { id },
-  data: {
-  ...(data.name !== undefined && { name: data.name }),
-  ...(data.email !== undefined && { email: data.email }),
-  ...(data.phone !== undefined && { phone: data.phone }),
-  ...(data.vehicleNo !== undefined && { vehicleNo: data.vehicleNo }),
-
-  ...(data.password !== undefined && {
-    password: hashSync(data.password, 10),
-  }),
-
-  ...(data.townshipId !== undefined && {
-    township: {
-      connect: { id: data.townshipId },
+    data: {
+      ...(data.name !== undefined && { name: data.name }),
+      ...(data.email !== undefined && { email: data.email }),
+      ...(data.phone !== undefined && { phone: data.phone }),
+      ...(data.vehicleNo !== undefined && { vehicleNo: data.vehicleNo }),
+      ...(data.password !== undefined && {
+        password: hashSync(data.password, 10),
+      }),
+      ...(data.townshipId !== undefined && {
+        township: {
+          connect: { id: data.townshipId },
+        },
+      }),
     },
-  }),
-},
     select: {
       id: true,
       name: true,
@@ -155,5 +189,43 @@ export const updateDriver = async (req: Request, res: Response) => {
     success: true,
     message: "Driver updated successfully",
     data: driver,
+  });
+};
+
+export const deleteDriver = async (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid driver ID",
+    });
+  }
+
+  const driver = await prisma.driver.findUnique({
+    where: { id },
+    select: { id: true },
+  });
+  if (!driver) {
+    return res.status(404).json({
+      success: false,
+      message: "Driver not found",
+    });
+  }
+
+  const locationCount = await prisma.gPSLocation.count({
+    where: { driverId: id },
+  });
+  if (locationCount > 0) {
+    return res.status(409).json({
+      success: false,
+      message: "Cannot delete a driver with recorded GPS locations.",
+    });
+  }
+
+  await prisma.driver.delete({ where: { id } });
+
+  return res.status(200).json({
+    success: true,
+    message: "Driver deleted successfully",
   });
 };
