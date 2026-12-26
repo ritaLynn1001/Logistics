@@ -72,7 +72,7 @@ const CreateDriver = () => {
 
   const backToDashboard = (event) => {
     event.preventDefault();
-    navigate("/admin");
+    navigate("/admin/drivers");
   };
 
   const handleSubmit = async (event) => {
