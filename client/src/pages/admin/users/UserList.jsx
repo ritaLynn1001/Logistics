@@ -16,8 +16,47 @@ const UserList = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [editingUser, setEditingUser] = useState(null);
+  const [deletingUser, setDeletingUser] = useState(null);
+  const [cities, setCities] = useState([]);
+  const [townships, setTownships] = useState([]);
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const fetchCities = async () => {
+      try {
+        const response = await fetch("/api/locations/cities", { signal: controller.signal });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Failed to load cities.");
+        setCities(Array.isArray(result.data) ? result.data : []);
+      } catch (requestError) {
+        if (requestError.name !== "AbortError") setError(requestError.message || "Failed to load cities.");
+      }
+    };
+    fetchCities();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!editingUser?.cityId) {
+      setTownships([]);
+      return;
+    }
+    const controller = new AbortController();
+    const fetchTownships = async () => {
+      try {
+        const response = await fetch(`/api/locations/cities/${editingUser.cityId}/townships`, { signal: controller.signal });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Failed to load townships.");
+        setTownships(Array.isArray(result.data) ? result.data : []);
+      } catch (requestError) {
+        if (requestError.name !== "AbortError") setError(requestError.message || "Failed to load townships.");
+      }
+    };
+    fetchTownships();
+    return () => controller.abort();
+  }, [editingUser?.cityId]);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -74,10 +113,14 @@ const UserList = () => {
   };
 
   const handleDelete = async (user) => {
-    if (!window.confirm(`Delete ${user.name}? This cannot be undone.`)) return;
+    setDeletingUser(user);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingUser) return;
     setError("");
     try {
-      const response = await fetch(`/api/users/${user.id}`, {
+      const response = await fetch(`/api/users/${deletingUser.id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });
@@ -86,6 +129,7 @@ const UserList = () => {
         setError(data.message || "Failed to delete user.");
         return;
       }
+      setDeletingUser(null);
       setRefreshKey((key) => key + 1);
     } catch {
       setError("Unable to reach the server.");
@@ -104,6 +148,7 @@ const UserList = () => {
           name: editingUser.name,
           email: editingUser.email,
           phone: editingUser.phone,
+          townshipId: Number(editingUser.townshipId),
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -165,7 +210,7 @@ const UserList = () => {
                     <div className="flex items-center justify-center gap-2">
                       <button
                         type="button"
-                        onClick={() => setEditingUser({ ...user })}
+                        onClick={() => setEditingUser({ ...user, cityId: user.township?.cityId ?? "" })}
                         aria-label={`Edit ${user.name}`}
                         title="Edit user"
                         className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-200 bg-sky-100 text-sky-800 shadow-sm transition hover:border-sky-400 hover:bg-sky-600 
@@ -220,11 +265,36 @@ const UserList = () => {
                 />
               </label>
             ))}
+            <label className="block text-[13px] font-medium text-gray-700">City
+              <select required value={editingUser.cityId ?? ""} onChange={(event) => setEditingUser((user) => ({ ...user, cityId: event.target.value, townshipId: "" }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 font-normal">
+                <option value="">Select city</option>
+                {cities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-[13px] font-medium text-gray-700">Township
+              <select required disabled={!editingUser.cityId} value={editingUser.townshipId ?? ""} onChange={(event) => setEditingUser((user) => ({ ...user, townshipId: event.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 font-normal">
+                <option value="">{editingUser.cityId ? "Select township" : "Select city first"}</option>
+                {townships.map((township) => <option key={township.id} value={township.id}>{township.name}</option>)}
+              </select>
+            </label>
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => setEditingUser(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-[13px]">Cancel</button>
               <button type="submit" disabled={saving} className="rounded-lg bg-sky-600 px-4 py-2 text-[13px] font-medium text-white disabled:opacity-60">{saving ? "Saving..." : "Save changes"}</button>
             </div>
           </form>
+        </div>
+      )}
+      {deletingUser && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-user-title" className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl">
+            <h3 id="delete-user-title" className="text-lg font-semibold text-gray-900">Delete user?</h3>
+            <p className="mt-2 text-sm text-gray-600">Are you sure you want to delete {deletingUser.name}? This cannot be undone.</p>
+            {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={() => { setDeletingUser(null); setError(""); }} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">Cancel</button>
+              <button type="button" onClick={confirmDelete} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">Delete</button>
+            </div>
+          </div>
         </div>
       )}
     </div>

@@ -16,8 +16,47 @@ const DriverList = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [editingDriver, setEditingDriver] = useState(null);
+  const [deletingDriver, setDeletingDriver] = useState(null);
+  const [cities, setCities] = useState([]);
+  const [townships, setTownships] = useState([]);
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const fetchCities = async () => {
+      try {
+        const response = await fetch("/api/locations/cities", { signal: controller.signal });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Failed to load cities.");
+        setCities(Array.isArray(result.data) ? result.data : []);
+      } catch (requestError) {
+        if (requestError.name !== "AbortError") setError(requestError.message || "Failed to load cities.");
+      }
+    };
+    fetchCities();
+    return () => controller.abort();
+  }, []);
+
+  useEffect(() => {
+    if (!editingDriver?.cityId) {
+      setTownships([]);
+      return;
+    }
+    const controller = new AbortController();
+    const fetchTownships = async () => {
+      try {
+        const response = await fetch(`/api/locations/cities/${editingDriver.cityId}/townships`, { signal: controller.signal });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Failed to load townships.");
+        setTownships(Array.isArray(result.data) ? result.data : []);
+      } catch (requestError) {
+        if (requestError.name !== "AbortError") setError(requestError.message || "Failed to load townships.");
+      }
+    };
+    fetchTownships();
+    return () => controller.abort();
+  }, [editingDriver?.cityId]);
 
   useEffect(() => {
     const timeoutId = setTimeout(() => {
@@ -76,11 +115,14 @@ const DriverList = () => {
   };
 
   const handleDelete = async (driver) => {
-    if (!window.confirm(`Delete ${driver.name}? This cannot be undone.`)) return;
+    setDeletingDriver(driver);
+  };
 
+  const confirmDelete = async () => {
+    if (!deletingDriver) return;
     setError("");
     try {
-      const response = await fetch(`/api/drivers/${driver.id}`, {
+      const response = await fetch(`/api/drivers/${deletingDriver.id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });
@@ -91,6 +133,7 @@ const DriverList = () => {
         return;
       }
 
+      setDeletingDriver(null);
       if (drivers.length === 1 && currentPage > 1) {
         setCurrentPage((page) => page - 1);
       } else {
@@ -115,6 +158,7 @@ const DriverList = () => {
           email: editingDriver.email,
           phone: editingDriver.phone,
           vehicleNo: editingDriver.vehicleNo,
+          townshipId: Number(editingDriver.townshipId),
         }),
       });
       const result = await response.json().catch(() => ({}));
@@ -188,7 +232,7 @@ const DriverList = () => {
                       <div className="flex items-center justify-center gap-2">
                         <button
                           type="button"
-                          onClick={() => setEditingDriver({ ...driver })}
+                          onClick={() => setEditingDriver({ ...driver, cityId: driver.township?.cityId ?? "" })}
                           aria-label={`Edit ${driver.name}`}
                           title="Edit driver"
                           className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-sky-200 bg-sky-100 text-sky-800 shadow-sm transition hover:border-sky-400 hover:bg-sky-600 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1"
@@ -244,15 +288,38 @@ const DriverList = () => {
                 />
               </label>
             ))}
+            <label className="block text-[13px] font-medium text-gray-700">City
+              <select required value={editingDriver.cityId ?? ""} onChange={(event) => setEditingDriver((driver) => ({ ...driver, cityId: event.target.value, townshipId: "" }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 font-normal">
+                <option value="">Select city</option>
+                {cities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}
+              </select>
+            </label>
+            <label className="block text-[13px] font-medium text-gray-700">Township
+              <select required disabled={!editingDriver.cityId} value={editingDriver.townshipId ?? ""} onChange={(event) => setEditingDriver((driver) => ({ ...driver, townshipId: event.target.value }))} className="mt-1 w-full rounded-lg border border-gray-300 px-3 py-2 font-normal">
+                <option value="">{editingDriver.cityId ? "Select township" : "Select city first"}</option>
+                {townships.map((township) => <option key={township.id} value={township.id}>{township.name}</option>)}
+              </select>
+            </label>
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setEditingDriver(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-[13px]">
-                Cancel
-              </button>
+              <button type="button" onClick={() => setEditingDriver(null)} className="rounded-lg border border-gray-300 px-4 py-2 text-[13px]">Cancel</button>
               <button type="submit" disabled={saving} className="rounded-lg bg-sky-600 px-4 py-2 text-[13px] font-medium text-white disabled:opacity-60">
                 {saving ? "Saving..." : "Save changes"}
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {deletingDriver && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-driver-title" className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl">
+            <h3 id="delete-driver-title" className="text-lg font-semibold text-gray-900">Delete driver?</h3>
+            <p className="mt-2 text-sm text-gray-600">Are you sure you want to delete {deletingDriver.name}? This cannot be undone.</p>
+            {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={() => { setDeletingDriver(null); setError(""); }} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">Cancel</button>
+              <button type="button" onClick={confirmDelete} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">Delete</button>
+            </div>
+          </div>
         </div>
       )}
     </div>

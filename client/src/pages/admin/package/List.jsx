@@ -29,6 +29,7 @@ const List = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [editingPackage, setEditingPackage] = useState(null);
+  const [deletingPackage, setDeletingPackage] = useState(null);
   const [viewingPackage, setViewingPackage] = useState(null);
   const [saving, setSaving] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -94,12 +95,17 @@ const List = () => {
   };
 
   const handleDelete = async (item) => {
-    if (!window.confirm(`Delete package ${item.trackingId}? This cannot be undone.`)) return;
+    setDeletingPackage(item);
+  };
+
+  const confirmDelete = async () => {
+    if (!deletingPackage) return;
     setError("");
     try {
-      const response = await fetch(`/api/packages/${item.id}`, { method: "DELETE", headers: authHeaders() });
+      const response = await fetch(`/api/packages/${deletingPackage.id}`, { method: "DELETE", headers: authHeaders() });
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.message || "Failed to delete package.");
+      setDeletingPackage(null);
       setViewingPackage(null);
       if (packages.length === 1 && currentPage > 1) setCurrentPage((page) => page - 1);
       else setRefreshKey((key) => key + 1);
@@ -233,6 +239,19 @@ const List = () => {
               <button type="submit" disabled={saving} className="rounded-lg bg-sky-600 px-4 py-2 text-[13px] font-medium text-white disabled:opacity-60">{saving ? "Saving..." : "Save changes"}</button>
             </div>
           </form>
+        </div>
+      )}
+      {deletingPackage && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="delete-package-title" className="w-full max-w-sm rounded-xl bg-white p-6 shadow-xl">
+            <h3 id="delete-package-title" className="text-lg font-semibold text-gray-900">Delete package?</h3>
+            <p className="mt-2 text-sm text-gray-600">Are you sure you want to delete package {deletingPackage.trackingId}? This cannot be undone.</p>
+            {error && <p role="alert" className="mt-3 text-sm text-red-600">{error}</p>}
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={() => { setDeletingPackage(null); setError(""); }} className="rounded-lg border border-gray-300 px-4 py-2 text-sm">Cancel</button>
+              <button type="button" onClick={confirmDelete} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700">Delete</button>
+            </div>
+          </div>
         </div>
       )}
     </div>

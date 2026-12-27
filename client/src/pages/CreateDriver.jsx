@@ -1,11 +1,8 @@
 import { useEffect, useState } from "react";
-import { IoIosPersonAdd } from "react-icons/io";
 import { IoArrowBackSharp } from "react-icons/io5";
-import { RiCloseLine } from "react-icons/ri";
 import { useNavigate } from "react-router-dom";
 
 const CreateDriver = () => {
-  const [openForm, setOpenForm] = useState(true);
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -114,11 +111,7 @@ const CreateDriver = () => {
       <div className="mt-10 flex w-64 min-w-100 max-w-150 flex-col self-center rounded-lg bg-slate-50 p-4 shadow-lg">
         <div className="flex items-center justify-between p-4">
           <h4 className="text-lg font-semibold text-slate-800">Create Driver</h4>
-          <button type="button" className="rounded-full bg-red-500 p-1" onClick={() => setOpenForm((open) => !open)}>
-            {openForm ? <RiCloseLine className="text-xl font-bold text-white" /> : <IoIosPersonAdd className="text-xl font-bold text-white" />}
-          </button>
         </div>
-        {openForm && (
           <form onSubmit={handleSubmit} className="myForm flex flex-col items-start justify-center gap-6 p-4">
             {error && <p role="alert" className="w-full rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
             <label className="w-full text-sm font-semibold text-slate-700">
@@ -160,7 +153,6 @@ const CreateDriver = () => {
               <button type="submit" disabled={submitting} className="rounded-lg px-8 py-2 text-sm font-semibold text-slate-800 outline outline-blue-400 hover:bg-blue-500 hover:text-white hover:outline-none disabled:cursor-not-allowed disabled:opacity-60">{submitting ? "Creating..." : "Create"}</button>
             </div>
           </form>
-        )}
       </div>
     </section>
   );

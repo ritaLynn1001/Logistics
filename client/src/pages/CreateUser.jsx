@@ -1,11 +1,8 @@
  import { useEffect, useState } from "react";
  import { IoArrowBackSharp } from "react-icons/io5";
-import { RiCloseLine } from "react-icons/ri";
-import { IoIosPersonAdd } from "react-icons/io";
 import { useNavigate } from "react-router-dom";
 
 const CreateUser = () => {
-    const [openForm,setOpenForm] = useState(true);
     const [formData,setFormData] = useState({
         name: "",
         phone: "",
@@ -67,11 +64,6 @@ const CreateUser = () => {
         }))
     }
 
-    const handleForm = (e) => {
-        e.preventDefault();
-        setOpenForm(!openForm);
-    }
-
     const backToDashboard = (e) =>{
         e.preventDefault();
         navigate("/admin");
@@ -114,19 +106,7 @@ const CreateUser = () => {
             <div className="mt-10 bg-slate-50 rounded-lg self-center shadow-lg p-4 w-64 min-w-100 max-w-150 flex flex-col">
                 <div className="p-4 flex justify-between items-center">
                     <h4 className="text-slate-800 text-lg font-semibold">Create User</h4>
-                    <button className="bg-red-500 rounded-full p-1" onClick={handleForm}>
-                        {
-                            openForm ? <RiCloseLine className="text-xl font-bold text-white"/> : <IoIosPersonAdd className="text-xl font-bold text-white"/>
-                        }
-                        
-                        
-                    </button>
                 </div>
-                {
-                    openForm && (
-
-                    
-                
                 <form onSubmit={handleSubmit} className="myForm p-4 flex flex-col items-start justify-center gap-6 ">
                     {error && <p role="alert" className="w-full rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
                     <div className="w-full">
@@ -227,9 +207,6 @@ const CreateUser = () => {
                     </div>
                     
                 </form>
-
-                    )
-            }
             </div>
 
         </section>

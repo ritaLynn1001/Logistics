@@ -1,6 +1,6 @@
 import { useState } from "react";
 import "./Sidebar.css";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { IoMdPeople } from "react-icons/io";
 import { CiLocationArrow1 } from "react-icons/ci";
 import { GoPackage } from "react-icons/go";
@@ -12,6 +12,13 @@ import logoImg from "../../assets/logo.png";
 
 const Sidebar = () => {
   const [isPackageOpen, setIsPackageOpen] = useState(false);
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    sessionStorage.removeItem("token");
+    sessionStorage.removeItem("adminEmail");
+    navigate("/login", { replace: true });
+  }
 
   function togglePackage(e) {
     e.preventDefault();
@@ -77,11 +84,6 @@ const Sidebar = () => {
             {isPackageOpen && (
                 <ul className="sidebar-submenu">
                 <li>
-                    <NavLink to="/admin/package/create" className={getSubLinkClass}>
-                    Create
-                    </NavLink>
-                </li>
-                <li>
                     <NavLink to="/admin/package/list" className={getSubLinkClass}>
                     List
                     </NavLink>
@@ -105,10 +107,10 @@ const Sidebar = () => {
 
       {/* Bottom Section: Logout */}
       <div className="sidebar-footer">
-        <NavLink to="/admin/logout" className="sidebar-logout-link">
+        <button type="button" onClick={handleLogout} className="sidebar-logout-link w-full text-left">
           <IoIosLogOut className="text-lg" />
           <span>Logout</span>
-        </NavLink>
+        </button>
       </div>
     </aside>
   );

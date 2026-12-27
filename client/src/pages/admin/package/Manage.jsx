@@ -7,8 +7,10 @@ const Manage = () => {
   const [packages, setPackages] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [cities, setCities] = useState([]);
-  const [selectedCity, setSelectedCity] = useState("");
-  const [selectedPackageId, setSelectedPackageId] = useState("");
+  const [townships, setTownships] = useState([]);
+  const [selectedCityId, setSelectedCityId] = useState("");
+  const [selectedTownshipId, setSelectedTownshipId] = useState("");
+  const [selectedPackageIds, setSelectedPackageIds] = useState([]);
   const [selectedDriverId, setSelectedDriverId] = useState("");
   const [packageSearch, setPackageSearch] = useState("");
   const [driverSearch, setDriverSearch] = useState("");
@@ -38,21 +40,16 @@ const Manage = () => {
       if (!cityResponse.ok) throw new Error(cityResult.message || "Could not load cities.");
 
       const packageRows = Array.isArray(packageResult.data) ? packageResult.data : [];
-      const driverRows = Array.isArray(driverResult.data) ? driverResult.data : [];
       setPackages(packageRows);
-      setDrivers(driverRows);
+      setDrivers(Array.isArray(driverResult.data) ? driverResult.data : []);
       setCities(Array.isArray(cityResult.data) ? cityResult.data : []);
 
-      const pending = packageRows.filter((item) => item.status === "PENDING");
-      const firstPackage = pending[0];
-      const firstCity = firstPackage?.receiver?.township?.city?.name ?? "";
-      setSelectedCity((current) => current || firstCity);
-      if (firstPackage) {
-        setSelectedPackageId((current) => current || String(firstPackage.id));
-        const firstDriver = driverRows.find((driver) =>
-          driver.status === "ACTIVE" && driver.township?.city?.name === firstCity,
-        );
-        if (firstDriver) setSelectedDriverId((current) => current || String(firstDriver.id));
+      const firstPending = packageRows.find((item) => item.status === "PENDING");
+      if (firstPending) {
+        const destinationCityId = String(firstPending.receiver?.township?.city?.id ?? "");
+        const destinationTownshipId = String(firstPending.receiver?.township?.id ?? "");
+        setSelectedCityId((current) => current || destinationCityId);
+        setSelectedTownshipId((current) => current || destinationTownshipId);
       }
     } catch (requestError) {
       setError(requestError.message || "Unable to reach the server.");
@@ -65,49 +62,79 @@ const Manage = () => {
     loadData();
   }, []);
 
+  useEffect(() => {
+    if (!selectedCityId) {
+      setTownships([]);
+      return;
+    }
+    const controller = new AbortController();
+    const fetchTownships = async () => {
+      try {
+        const response = await fetch(`/api/locations/cities/${selectedCityId}/townships`, { signal: controller.signal });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || "Could not load townships.");
+        setTownships(Array.isArray(result.data) ? result.data : []);
+      } catch (requestError) {
+        if (requestError.name !== "AbortError") setError(requestError.message || "Could not load townships.");
+      }
+    };
+    fetchTownships();
+    return () => controller.abort();
+  }, [selectedCityId]);
+
   const pendingPackages = useMemo(() => packages.filter((item) => {
-    const city = item.receiver?.township?.city?.name ?? "";
-    const matchesCity = !selectedCity || city === selectedCity;
+    const destinationTownshipId = String(item.receiver?.township?.id ?? "");
     const text = `${item.trackingId} ${item.receiver?.name ?? ""} ${item.sender?.name ?? ""}`.toLowerCase();
-    return item.status === "PENDING" && matchesCity && text.includes(packageSearch.toLowerCase());
-  }), [packages, selectedCity, packageSearch]);
+    return item.status === "PENDING" && destinationTownshipId === selectedTownshipId && text.includes(packageSearch.toLowerCase());
+  }), [packages, selectedTownshipId, packageSearch]);
 
   const activeDrivers = useMemo(() => drivers.filter((driver) => {
-    const matchesCity = !selectedCity || driver.township?.city?.name === selectedCity;
     const text = `${driver.name} ${driver.phone} ${driver.id}`.toLowerCase();
-    return driver.status === "ACTIVE" && matchesCity && text.includes(driverSearch.toLowerCase());
-  }), [drivers, selectedCity, driverSearch]);
+    return driver.status === "ACTIVE" && String(driver.townshipId) === selectedTownshipId && text.includes(driverSearch.toLowerCase());
+  }), [drivers, selectedTownshipId, driverSearch]);
 
-  const selectedPackage = packages.find((item) => String(item.id) === selectedPackageId);
+  const selectedPackages = packages.filter((item) => item.status === "PENDING"
+    && String(item.receiver?.township?.id ?? "") === selectedTownshipId
+    && selectedPackageIds.includes(String(item.id)));
   const selectedDriver = drivers.find((item) => String(item.id) === selectedDriverId);
+  const selectedTownship = townships.find((item) => String(item.id) === selectedTownshipId);
+  const selectedCity = cities.find((item) => String(item.id) === selectedCityId);
+  const allVisibleSelected = pendingPackages.length > 0 && pendingPackages.every((item) => selectedPackageIds.includes(String(item.id)));
 
-  const choosePackage = (item) => {
-    const city = item.receiver?.township?.city?.name ?? "";
-    setSelectedPackageId(String(item.id));
-    setSelectedCity(city);
-    const firstAvailable = drivers.find((driver) => driver.status === "ACTIVE" && driver.township?.city?.name === city);
-    setSelectedDriverId(firstAvailable ? String(firstAvailable.id) : "");
+  const togglePackage = (packageId) => {
+    const id = String(packageId);
+    setSelectedPackageIds((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
   };
 
-  const assignPackage = async () => {
-    if (!selectedPackage || !selectedDriver) return;
+  const toggleVisiblePackages = () => {
+    const visibleIds = pendingPackages.map((item) => String(item.id));
+    setSelectedPackageIds((current) => allVisibleSelected
+      ? current.filter((id) => !visibleIds.includes(id))
+      : [...new Set([...current, ...visibleIds])]);
+  };
+
+  const assignPackages = async () => {
+    if (selectedPackages.length === 0 || !selectedDriver) return;
     setAssigning(true);
     setError("");
     setNotice("");
     try {
       const token = sessionStorage.getItem("token");
-      const response = await fetch(`/api/packages/${selectedPackage.id}/assign`, {
+      const response = await fetch("/api/packages/batch-assign", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
         },
-        body: JSON.stringify({ driverId: Number(selectedDriver.id) }),
+        body: JSON.stringify({
+          driverId: Number(selectedDriver.id),
+          packageIds: selectedPackages.map((item) => Number(item.id)),
+        }),
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.message || "Could not assign package.");
-      setNotice(`${selectedPackage.trackingId} assigned to ${selectedDriver.name}.`);
-      setSelectedPackageId("");
+      if (!response.ok) throw new Error(result.message || "Could not assign packages.");
+      setNotice(`${result.data.length} packages assigned to ${selectedDriver.name}.`);
+      setSelectedPackageIds([]);
       setSelectedDriverId("");
       await loadData();
     } catch (requestError) {
@@ -129,7 +156,7 @@ const Manage = () => {
         <header className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
           <div>
             <h1 className="text-xl font-bold text-slate-800">Package Delivery Management</h1>
-            <p className="mt-1 text-sm text-slate-500">Assign pending packages to active drivers in the destination city.</p>
+            <p className="mt-1 text-sm text-slate-500">Assign pending packages to an active driver in the same township.</p>
           </div>
           <span className="rounded-full bg-amber-100 px-3 py-1.5 text-xs font-semibold text-amber-700">Pending packages only</span>
         </header>
@@ -139,14 +166,19 @@ const Manage = () => {
 
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-            <h2 className="text-sm font-bold text-slate-800">1. Select Package (Pending Only)</h2>
-            <span className="rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">{pendingPackages.length} available here</span>
+            <h2 className="text-sm font-bold text-slate-800">1. Select Packages (Same Township)</h2>
+            <span className="rounded-full bg-amber-50 px-3 py-1 text-[11px] font-semibold text-amber-700">{pendingPackages.length} available · {selectedPackages.length} selected</span>
           </div>
-          <div className="grid gap-3 px-5 pb-4 sm:grid-cols-[180px_1fr]">
+          <div className="grid gap-3 px-5 pb-4 sm:grid-cols-[180px_220px_1fr]">
             <label className="sr-only" htmlFor="package-city">Select city</label>
-            <select id="package-city" value={selectedCity} onChange={(event) => { setSelectedCity(event.target.value); setSelectedPackageId(""); setSelectedDriverId(""); }} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-sky-500">
-              <option value="">All cities</option>
-              {cities.map((city) => <option key={city.id} value={city.name}>{city.name}</option>)}
+            <select id="package-city" value={selectedCityId} onChange={(event) => { setSelectedCityId(event.target.value); setSelectedTownshipId(""); setSelectedPackageIds([]); setSelectedDriverId(""); }} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-sky-500">
+              <option value="">Select city</option>
+              {cities.map((city) => <option key={city.id} value={city.id}>{city.name}</option>)}
+            </select>
+            <label className="sr-only" htmlFor="package-township">Select township</label>
+            <select id="package-township" value={selectedTownshipId} disabled={!selectedCityId} onChange={(event) => { setSelectedTownshipId(event.target.value); setSelectedPackageIds([]); setSelectedDriverId(""); }} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-700 outline-none focus:border-sky-500 disabled:bg-slate-100">
+              <option value="">Select township</option>
+              {townships.map((township) => <option key={township.id} value={township.id}>{township.name}</option>)}
             </select>
             <label className="relative block">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -154,18 +186,21 @@ const Manage = () => {
             </label>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[700px] text-left text-xs">
+            <table className="w-full min-w-[760px] text-left text-xs">
               <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                <tr><th className="w-10 px-5 py-3"></th><th className="px-3 py-3">Package ID</th><th className="px-3 py-3">Customer</th><th className="px-3 py-3">City</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Created date</th></tr>
+                <tr>
+                  <th className="w-10 px-5 py-3"><input type="checkbox" checked={allVisibleSelected} onChange={toggleVisiblePackages} aria-label="Select all visible packages" /></th>
+                  <th className="px-3 py-3">Package ID</th><th className="px-3 py-3">Customer</th><th className="px-3 py-3">Destination</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Created date</th>
+                </tr>
               </thead>
               <tbody>
-                {loading ? <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">Loading packages...</td></tr> : pendingPackages.length === 0 ? <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">No pending packages found for this city.</td></tr> : pendingPackages.map((item) => {
-                  const selected = String(item.id) === selectedPackageId;
-                  return <tr key={item.id} className={rowClass(selected)} onClick={() => choosePackage(item)}>
-                    <td className="px-5 py-3"><input type="radio" checked={selected} onChange={() => choosePackage(item)} aria-label={`Select package ${item.trackingId}`} /></td>
+                {loading ? <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">Loading packages...</td></tr> : pendingPackages.length === 0 ? <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">No pending packages found for this township.</td></tr> : pendingPackages.map((item) => {
+                  const selected = selectedPackageIds.includes(String(item.id));
+                  return <tr key={item.id} className={rowClass(selected)} onClick={() => togglePackage(item.id)}>
+                    <td className="px-5 py-3"><input type="checkbox" checked={selected} onChange={() => togglePackage(item.id)} onClick={(event) => event.stopPropagation()} aria-label={`Select package ${item.trackingId}`} /></td>
                     <td className="px-3 py-3 font-semibold text-sky-700">{item.trackingId}</td>
                     <td className="px-3 py-3 text-slate-700">{item.receiver?.name ?? "—"}</td>
-                    <td className="px-3 py-3 text-slate-600">{item.receiver?.township?.city?.name ?? "—"}</td>
+                    <td className="px-3 py-3 text-slate-600">{item.receiver?.township?.name}, {item.receiver?.township?.city?.name}</td>
                     <td className="px-3 py-3"><span className="rounded-md bg-amber-100 px-2 py-1 font-semibold text-amber-700">{statusLabel(item.status)}</span></td>
                     <td className="whitespace-nowrap px-3 py-3 text-slate-500">{createdAtLabel(item.createdAt)}</td>
                   </tr>;
@@ -177,33 +212,33 @@ const Manage = () => {
 
         <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-            <h2 className="text-sm font-bold text-slate-800">2. Select Delivery (Same City, Active Drivers)</h2>
+            <h2 className="text-sm font-bold text-slate-800">2. Select Driver (Same Township, Active)</h2>
             <span className="rounded-full bg-green-50 px-3 py-1 text-[11px] font-semibold text-green-700">{activeDrivers.length} active drivers</span>
           </div>
           <div className="px-5 pb-3">
-            <label className="block text-[11px] font-medium text-slate-500">Destination city</label>
-            <div className="mt-1 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">{selectedCity || "Select a package to set its city"}</div>
+            <label className="block text-[11px] font-medium text-slate-500">Delivery area</label>
+            <div className="mt-1 rounded-lg bg-slate-100 px-3 py-2 text-sm text-slate-700">{selectedTownship ? `${selectedTownship.name}, ${selectedCity?.name ?? ""}` : "Select a city and township"}</div>
           </div>
           <div className="px-5 pb-4">
             <label className="relative block">
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input value={driverSearch} onChange={(event) => setDriverSearch(event.target.value)} placeholder="Search delivery name or phone..." className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-sky-500" />
+              <input value={driverSearch} onChange={(event) => setDriverSearch(event.target.value)} placeholder="Search driver name or phone..." className="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm outline-none focus:border-sky-500" />
             </label>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[650px] text-left text-xs">
               <thead className="bg-slate-50 text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-                <tr><th className="w-10 px-5 py-3"></th><th className="px-3 py-3">Delivery ID</th><th className="px-3 py-3">Name</th><th className="px-3 py-3">Phone</th><th className="px-3 py-3">City</th><th className="px-3 py-3">Status</th></tr>
+                <tr><th className="w-10 px-5 py-3"></th><th className="px-3 py-3">Driver ID</th><th className="px-3 py-3">Name</th><th className="px-3 py-3">Phone</th><th className="px-3 py-3">Township</th><th className="px-3 py-3">Status</th></tr>
               </thead>
               <tbody>
-                {loading ? <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">Loading drivers...</td></tr> : activeDrivers.length === 0 ? <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">No active drivers found in this city.</td></tr> : activeDrivers.map((driver) => {
+                {loading ? <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">Loading drivers...</td></tr> : activeDrivers.length === 0 ? <tr><td colSpan={6} className="px-5 py-8 text-center text-slate-500">No active drivers found in this township.</td></tr> : activeDrivers.map((driver) => {
                   const selected = String(driver.id) === selectedDriverId;
                   return <tr key={driver.id} className={rowClass(selected)} onClick={() => setSelectedDriverId(String(driver.id))}>
                     <td className="px-5 py-3"><input type="radio" checked={selected} onChange={() => setSelectedDriverId(String(driver.id))} aria-label={`Select driver ${driver.name}`} /></td>
                     <td className="px-3 py-3 font-semibold text-sky-700">DLV-{String(driver.id).padStart(4, "0")}</td>
                     <td className="px-3 py-3 text-slate-700">{driver.name}</td>
                     <td className="px-3 py-3 text-slate-600">{driver.phone}</td>
-                    <td className="px-3 py-3 text-slate-600">{driver.township?.city?.name ?? "—"}</td>
+                    <td className="px-3 py-3 text-slate-600">{driver.township?.name}, {driver.township?.city?.name}</td>
                     <td className="px-3 py-3"><span className="rounded-md bg-green-100 px-2 py-1 font-semibold text-green-700">Active</span></td>
                   </tr>;
                 })}
@@ -216,24 +251,24 @@ const Manage = () => {
           <h2 className="text-sm font-bold text-slate-800">3. Assignment Summary</h2>
           <div className="mt-5 flex flex-col items-center justify-between gap-4 md:flex-row">
             <div className="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 md:max-w-[270px]">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Package</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Packages</p>
               <PackageIcon className="mt-2 h-4 w-4 text-sky-600" />
-              <p className="mt-1 font-bold text-sky-700">{selectedPackage?.trackingId ?? "Select a package"}</p>
-              <p className="mt-1 text-sm text-slate-700">{selectedPackage?.receiver?.name ?? "—"}</p>
-              <p className="text-xs text-slate-500">{selectedPackage?.receiver?.township?.city?.name ?? "—"}</p>
+              <p className="mt-1 font-bold text-sky-700">{selectedPackages.length ? `${selectedPackages.length} selected` : "Select packages"}</p>
+              <p className="mt-1 text-sm text-slate-700">{selectedPackages.slice(0, 2).map((item) => item.trackingId).join(", ")}{selectedPackages.length > 2 ? ` + ${selectedPackages.length - 2} more` : ""}</p>
+              <p className="text-xs text-slate-500">{selectedTownship ? `${selectedTownship.name}, ${selectedCity?.name ?? ""}` : "—"}</p>
             </div>
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-sky-50 text-sky-600"><ArrowRight className="h-5 w-5" /></div>
             <div className="w-full rounded-xl border border-slate-200 bg-slate-50 p-4 md:max-w-[270px]">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Delivery</p>
+              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Driver</p>
               <Truck className="mt-2 h-4 w-4 text-green-600" />
               <p className="mt-1 font-bold text-green-700">{selectedDriver ? `DLV-${String(selectedDriver.id).padStart(4, "0")}` : "Select a driver"}</p>
               <p className="mt-1 text-sm text-slate-700">{selectedDriver?.name ?? "—"}</p>
-              <p className="text-xs text-slate-500">{selectedDriver?.phone ?? "—"} · {selectedDriver?.township?.city?.name ?? "—"}</p>
+              <p className="text-xs text-slate-500">{selectedDriver?.phone ?? "—"} · {selectedDriver?.township?.name ?? "—"}</p>
             </div>
           </div>
           <div className="mt-5 flex justify-end gap-2">
-            <button type="button" onClick={() => { setSelectedPackageId(""); setSelectedDriverId(""); setNotice(""); setError(""); }} className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-200">Cancel</button>
-            <button type="button" onClick={assignPackage} disabled={!selectedPackage || !selectedDriver || assigning} className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">{assigning ? "Assigning..." : "Assign Package"}</button>
+            <button type="button" onClick={() => { setSelectedPackageIds([]); setSelectedDriverId(""); setNotice(""); setError(""); }} className="rounded-lg bg-slate-100 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-200">Clear selection</button>
+            <button type="button" onClick={assignPackages} disabled={selectedPackages.length === 0 || !selectedDriver || assigning} className="rounded-lg bg-sky-600 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50">{assigning ? "Assigning..." : `Assign ${selectedPackages.length || ""} Package${selectedPackages.length === 1 ? "" : "s"}`}</button>
           </div>
         </section>
       </div>
