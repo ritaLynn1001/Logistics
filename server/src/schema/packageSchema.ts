@@ -12,3 +12,8 @@ export const updatePackageSchema = createPackageSchema.partial();
 export const assignPackageSchema = z.object({
   driverId: z.coerce.number().int().positive(),
 });
+
+export const assignPackagesSchema = z.object({
+  driverId: z.coerce.number().int().positive(),
+  packageIds: z.array(z.coerce.number().int().positive()).min(1),
+});

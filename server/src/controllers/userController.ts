@@ -116,6 +116,7 @@ export const getAllUsers = async(
         township: {
           select: {
             name: true,
+            cityId: true,
             city: { select: { name: true } },
           },
         },

@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import prisma from "../db/prismaClient.js";
 import {
   assignPackageSchema,
+  assignPackagesSchema,
   createPackageSchema,
   updatePackageSchema,
 } from "../schema/packageSchema.js";
@@ -80,8 +81,9 @@ export const createPackage = async (
             email: true,
             township: {
               select: {
+                    id: true,
                 name: true,
-                city: { select: { id: true, name: true } },
+                    city: { select: { id: true, name: true } },
               },
             },
           },
@@ -186,6 +188,7 @@ export const getPackages = async (
               email: true,
               township: {
                 select: {
+                  id: true,
                   name: true,
                   city: { select: { id: true, name: true } },
                 },
@@ -242,11 +245,11 @@ export const assignPackage = async (req: Request, res: Response) => {
     const [packageRecord, driver] = await Promise.all([
       prisma.package.findUnique({
         where: { id: packageId },
-        include: { receiver: { select: { township: { select: { cityId: true } } } } },
+        include: { receiver: { select: { township: { select: { id: true } } } } },
       }),
       prisma.driver.findUnique({
         where: { id: driverId },
-        select: { id: true, status: true, township: { select: { cityId: true } } },
+        select: { id: true, status: true, townshipId: true },
       }),
     ]);
 
@@ -262,8 +265,8 @@ export const assignPackage = async (req: Request, res: Response) => {
     if (driver.status !== "ACTIVE") {
       return res.status(409).json({ success: false, message: "Driver is not active" });
     }
-    if (packageRecord.receiver.township.cityId !== driver.township.cityId) {
-      return res.status(400).json({ success: false, message: "Driver must be in the package destination city" });
+    if (packageRecord.receiver.township.id !== driver.townshipId) {
+      return res.status(400).json({ success: false, message: "Driver must serve the package destination township" });
     }
 
     const [updatedPackage] = await prisma.$transaction([
@@ -286,6 +289,88 @@ export const assignPackage = async (req: Request, res: Response) => {
     });
   } catch (error) {
     return res.status(500).json({ success: false, message: "Failed to assign package" });
+  }
+};
+
+export const assignPackages = async (req: Request, res: Response) => {
+  try {
+    const { driverId, packageIds } = assignPackagesSchema.parse(req.body);
+    const uniquePackageIds = [...new Set(packageIds)];
+    const driver = await prisma.driver.findUnique({
+      where: { id: driverId },
+      select: { id: true, name: true, status: true, townshipId: true },
+    });
+
+    if (!driver) {
+      return res.status(404).json({ success: false, message: "Driver not found" });
+    }
+    if (driver.status !== "ACTIVE") {
+      return res.status(409).json({ success: false, message: "Driver is not active" });
+    }
+
+    const packages = await prisma.package.findMany({
+      where: { id: { in: uniquePackageIds } },
+      select: {
+        id: true,
+        trackingId: true,
+        status: true,
+        receiver: { select: { townshipId: true } },
+      },
+    });
+
+    if (packages.length !== uniquePackageIds.length) {
+      return res.status(404).json({ success: false, message: "One or more packages were not found" });
+    }
+    if (packages.some((item) => item.status !== "PENDING")) {
+      return res.status(409).json({ success: false, message: "Only pending packages can be assigned" });
+    }
+    const firstPackage = packages[0];
+    if (!firstPackage) {
+      return res.status(400).json({ success: false, message: "Select at least one package" });
+    }
+    const destinationTownshipId = firstPackage.receiver.townshipId;
+    if (packages.some((item) => item.receiver.townshipId !== destinationTownshipId)) {
+      return res.status(400).json({ success: false, message: "All selected packages must have the same destination township" });
+    }
+    if (driver.townshipId !== destinationTownshipId) {
+      return res.status(400).json({ success: false, message: "Driver must serve the packages' destination township" });
+    }
+
+    const updatedPackages = await prisma.$transaction(async (transaction) => {
+      const driverUpdate = await transaction.driver.updateMany({
+        where: { id: driverId, status: "ACTIVE" },
+        data: { status: "BUSY" },
+      });
+      if (driverUpdate.count !== 1) throw new Error("DRIVER_NOT_ACTIVE");
+
+      const packageUpdate = await transaction.package.updateMany({
+        where: { id: { in: uniquePackageIds }, status: "PENDING" },
+        data: { driverId, status: "DELIVERY" },
+      });
+      if (packageUpdate.count !== uniquePackageIds.length) throw new Error("PACKAGES_NOT_PENDING");
+      return transaction.package.findMany({
+        where: { id: { in: uniquePackageIds } },
+        include: {
+          sender: { select: { id: true, name: true } },
+          receiver: { select: { id: true, name: true } },
+          driver: { select: { id: true, name: true, status: true } },
+        },
+      });
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `${updatedPackages.length} packages assigned successfully`,
+      data: updatedPackages,
+    });
+  } catch (error) {
+    if (error instanceof Error && error.message === "DRIVER_NOT_ACTIVE") {
+      return res.status(409).json({ success: false, message: "Driver is no longer active" });
+    }
+    if (error instanceof Error && error.message === "PACKAGES_NOT_PENDING") {
+      return res.status(409).json({ success: false, message: "One or more packages are no longer pending" });
+    }
+    return res.status(500).json({ success: false, message: "Failed to assign packages" });
   }
 };
 

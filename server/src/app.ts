@@ -1,6 +1,7 @@
 
 import express from "express";
 import cors from "cors";
+import { fileURLToPath } from "node:url";
 import prisma from "./db/prismaClient.js";
 import routes from "./routes/index.js";
 
@@ -8,6 +9,7 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use("/uploads", express.static(fileURLToPath(new URL("../public/uploads/", import.meta.url))));
 
 app.get("/health", (_req, res) => {
   return res.status(200).json({
