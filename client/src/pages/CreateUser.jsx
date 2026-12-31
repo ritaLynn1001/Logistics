@@ -93,7 +93,7 @@ const CreateUser = () => {
             if (!res.ok) {
                 throw new Error(result.message || "Failed to create user.");
             }
-            navigate("/admin/users");
+            navigate("/admin/users", { state: { notice: result.message } });
         } catch (err) {
             setError(err.message || "Unable to reach the server.");
         } finally {

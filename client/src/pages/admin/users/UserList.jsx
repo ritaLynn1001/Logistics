@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { FiEdit2, FiTrash2 } from "react-icons/fi";
 import Header from "../../../components/adminDashboard/Header";
 import SearchItem from "../../../components/SearchItem";
@@ -7,6 +8,7 @@ import PaginationFooter from "../../../utils/PaginationFooter";
 const PAGE_SIZE = 8;
 
 const UserList = () => {
+  const location = useLocation();
   const [users, setUsers] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
@@ -172,6 +174,11 @@ const UserList = () => {
     <div className="flex min-h-[80vh] flex-col justify-between gap-6 rounded-xl border border-gray-200 bg-white p-4 shadow-sm md:p-6 lg:p-8">
       <div className="space-y-4 md:space-y-5">
         <Header title="User List" role="Add New User" createUrl="/createUser" />
+        {location.state?.notice && (
+          <p role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-700">
+            {location.state.notice}
+          </p>
+        )}
         <div className="text-[13px]">
           <SearchItem value={searchInput} onChange={setSearchInput} placeholder="Search users..." />
         </div>

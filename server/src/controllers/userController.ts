@@ -41,17 +41,28 @@ export const createUser = async (
       },
     });
 
-    // 5. Send temporary password to user's email
-        await sendTemporaryPasswordEmail(
+    // Email delivery is a separate operation from creating the account. A mail
+    // provider error must not make the client report that the user was not
+    // created, because the database insert has already succeeded.
+    let emailSent = true;
+    try {
+      await sendTemporaryPasswordEmail(
         user.email,
         user.name,
         validatedData.password
-        );
+      );
+    } catch (emailError) {
+      emailSent = false;
+      console.error(`Temporary password email failed for user ${user.id}:`, emailError);
+    }
 
     // 6. Send response
     res.status(201).json({
     success: true,
-    message: "User created and temporary password sent to email",
+    message: emailSent
+      ? "User created and temporary password sent to email."
+      : "User created, but the temporary password email could not be sent. Please share the login details securely.",
+    emailSent,
     data: {
     user,
   },
@@ -303,6 +314,33 @@ export const deleteUser = async (
 
   }
   catch(error){
+    // Package sender/receiver relations intentionally restrict deleting users
+    // so package history remains intact. Surface that constraint as a conflict
+    // instead of returning an opaque server error.
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2003"
+    ) {
+      return res.status(409).json({
+        success: false,
+        message: "This user is linked to one or more packages and cannot be deleted.",
+      });
+    }
+
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      error.code === "P2025"
+    ) {
+      return res.status(404).json({
+        success: false,
+        message: "User not found.",
+      });
+    }
+
     next(error);
   }
 }
