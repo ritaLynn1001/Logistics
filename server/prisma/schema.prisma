@@ -65,6 +65,7 @@ model Driver {
   phone      String
   vehicleNo  String       @unique
   password   String
+  mustChangePassword Boolean @default(true)
   profile    String?
   status     DriverStatus @default(ACTIVE)
   townshipId Int
